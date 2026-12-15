@@ -161,8 +161,8 @@ export default function TransparentOverlayPage() {
 
   return (
     <div className="w-screen h-screen bg-transparent overflow-hidden relative select-none pointer-events-none flex flex-col items-center">
-      {/* Broadcast Safe Container (scales cleanly up to 1920x1080 & 1080x1920) */}
-      <div className="w-full max-w-[1380px] h-full relative flex flex-col justify-between px-4 pt-4 pb-16 sm:px-8 sm:pt-8 sm:pb-24 lg:px-12 lg:pt-10 lg:pb-28">
+      {/* Full-viewport Broadcast Container (scales proportionally via vw on 1920x1080 & 1080x1920) */}
+      <div className="w-full h-full relative flex flex-col justify-between px-[3vw] pt-[1.5vh] pb-[6vh]">
         {/* TOP SCOREBOARD HUD — Hidden during match_switch intro and after match ends */}
         <AnimatePresence>
           {activeMatch &&
@@ -184,7 +184,7 @@ export default function TransparentOverlayPage() {
                 scale: 0.96,
                 transition: { duration: 0.18, delay: 0 },
               }}
-              className="w-[78%] max-w-[960px] mx-auto relative"
+              className="w-[66vw] mx-auto relative"
             >
               <ArenaClassScoreboard
                 teamAName={teamALabel}
@@ -327,37 +327,37 @@ function SponsorBesideScoreboard({
   return (
     <div className="pointer-events-none">
       {/* Left Sponsor */}
-      <div className="absolute right-full mr-3 sm:mr-5 lg:mr-7 top-[42%] -translate-y-1/2">
+      <div className="absolute right-full mr-[2vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`l-${leftSponsor.id}`}
             src={leftSponsor.logoUrl}
             alt={leftSponsor.name}
-            width={160}
-            height={96}
+            width={180}
+            height={120}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
             transition={{ duration: 0.28 }}
-            className="h-11 sm:h-20 lg:h-24 w-auto max-w-[90px] sm:max-w-[150px] lg:max-w-[190px] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+            className="h-[7.5vw] max-h-[150px] min-h-[40px] w-auto max-w-[11vw] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
 
       {/* Right Sponsor */}
-      <div className="absolute left-full ml-3 sm:ml-5 lg:ml-7 top-[42%] -translate-y-1/2">
+      <div className="absolute left-full ml-[2vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`r-${rightSponsor.id}`}
             src={rightSponsor.logoUrl}
             alt={rightSponsor.name}
-            width={160}
-            height={96}
+            width={180}
+            height={120}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
             transition={{ duration: 0.28 }}
-            className="h-11 sm:h-20 lg:h-24 w-auto max-w-[90px] sm:max-w-[150px] lg:max-w-[190px] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+            className="h-[7.5vw] max-h-[150px] min-h-[40px] w-auto max-w-[11vw] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
@@ -934,12 +934,12 @@ function ArenaClassStinger({
         <img
           src="/arena-class-wordmark.png"
           alt="Arena Class"
-          width={520}
-          height={305}
-          className="w-64 sm:w-96 lg:w-[520px] h-auto drop-shadow-[0_14px_32px_rgba(0,0,0,0.45)]"
+          width={640}
+          height={375}
+          className="w-[38vw] min-w-[260px] h-auto drop-shadow-[0_14px_32px_rgba(0,0,0,0.45)]"
         />
         <span
-          className="inline-block px-6 py-1.5 sm:px-9 sm:py-2 rounded-full bg-[#FCDA62] text-[#C23C00] text-base sm:text-2xl lg:text-3xl font-extrabold tracking-widest uppercase shadow-lg"
+          className="inline-block px-[3vw] py-[0.6vw] rounded-full bg-[#FCDA62] text-[#C23C00] text-[2.2vw] font-extrabold tracking-widest uppercase shadow-lg"
           style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
         >
           {matchLabel}
@@ -951,9 +951,9 @@ function ArenaClassStinger({
           <img
             src={titleSponsor.logoUrl}
             alt={titleSponsor.name}
-            width={240}
-            height={96}
-            className="mt-3 h-14 sm:h-20 lg:h-24 w-auto max-w-[260px] object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
+            width={280}
+            height={110}
+            className="mt-[1.5vw] h-[6.5vw] min-h-[48px] w-auto max-w-[22vw] object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
           />
         )}
       </motion.div>
@@ -1002,7 +1002,7 @@ function LowerThirdMatchIntro({
         scale: 0.94,
         transition: { duration: 0.25, delay: 0, ease: "easeIn" },
       }}
-      className="absolute inset-x-0 bottom-0 w-full flex flex-col items-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
+      className="absolute inset-x-0 bottom-0 w-[86vw] mx-auto flex flex-col items-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
     >
       {/* All Active Sponsors Row above the Lower-Third Bar */}
       {sponsors.length > 0 && (
@@ -1014,7 +1014,7 @@ function LowerThirdMatchIntro({
             transition: { duration: 0.28, delay: entryDelay + 0.35 },
           }}
           exit={{ opacity: 0, transition: { duration: 0.15, delay: 0 } }}
-          className="mb-3 flex flex-wrap items-center justify-center gap-4 sm:gap-6 px-2"
+          className="mb-[1vw] flex flex-wrap items-center justify-center gap-[2vw] px-2"
         >
           {sponsors.map((sp) => (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -1022,9 +1022,9 @@ function LowerThirdMatchIntro({
               key={sp.id}
               src={sp.logoUrl}
               alt={sp.name}
-              width={140}
-              height={56}
-              className="h-9 sm:h-12 lg:h-16 w-auto max-w-[160px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+              width={160}
+              height={64}
+              className="h-[4.2vw] min-h-[32px] w-auto max-w-[12vw] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
             />
           ))}
         </motion.div>
@@ -1039,7 +1039,7 @@ function LowerThirdMatchIntro({
           transition: { duration: 0.25, delay: entryDelay + 0.3 },
         }}
         exit={{ opacity: 0, transition: { duration: 0.15, delay: 0 } }}
-        className="px-5 py-1 sm:px-8 sm:py-1.5 rounded-t-xl bg-[#5A1E08] border-x-2 border-t-2 border-[#FCDA62]/55 flex items-center gap-3 text-xs sm:text-lg lg:text-xl font-bold tracking-wider text-[#FCDA62] uppercase"
+        className="px-[2.4vw] py-[0.4vw] rounded-t-xl bg-[#5A1E08] border-x-2 border-t-2 border-[#FCDA62]/55 flex items-center gap-[1vw] text-[1.4vw] font-bold tracking-wider text-[#FCDA62] uppercase"
         style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
       >
         <span>{topBadgeText}</span>
@@ -1052,7 +1052,7 @@ function LowerThirdMatchIntro({
       </motion.div>
 
       {/* Main Lower-Third Horizontal Bar */}
-      <div className="w-full grid grid-cols-[1fr_auto_1fr] items-stretch h-16 sm:h-24 lg:h-28 relative">
+      <div className="w-full grid grid-cols-[1fr_auto_1fr] items-stretch h-[7vw] min-h-[60px] max-h-[150px] relative">
         {/* Left Wing (Team A — Yellow #FCDA62 unfolding right-to-left from center) */}
         <motion.div
           initial={{ scaleX: 0 }}
@@ -1066,7 +1066,7 @@ function LowerThirdMatchIntro({
           }}
           exit={{ scaleX: 0, transition: { duration: 0.22, delay: 0, ease: "easeIn" } }}
           style={{ transformOrigin: "right center" }}
-          className={`bg-gradient-to-r from-[#F2A761] via-[#FCDA62] to-[#FCDA62] rounded-l-2xl flex items-center justify-center gap-2 px-4 sm:px-8 overflow-hidden border-y-2 border-l-2 ${
+          className={`bg-gradient-to-r from-[#F2A761] via-[#FCDA62] to-[#FCDA62] rounded-l-2xl flex items-center justify-center gap-2 px-[2.5vw] overflow-hidden border-y-2 border-l-2 ${
             winnerSide === "A" ? "border-white" : "border-[#FCDA62]"
           }`}
         >
@@ -1077,7 +1077,7 @@ function LowerThirdMatchIntro({
               transition: { duration: 0.45, delay: entryDelay + 0.55, ease: "easeOut" },
             }}
             exit={{ opacity: 0, transition: { duration: 0.12, delay: 0 } }}
-            className="text-2xl sm:text-4xl lg:text-5xl leading-none font-extrabold text-[#8A2200] uppercase truncate tracking-wide drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+            className="text-[3.4vw] leading-none font-extrabold text-[#8A2200] uppercase truncate tracking-wide drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
             style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
           >
             {teamAName}
@@ -1093,10 +1093,10 @@ function LowerThirdMatchIntro({
             transition: { duration: 0.3, delay: entryDelay + 0.07, ease: "easeOut" },
           }}
           exit={{ scale: 0.85, opacity: 0, transition: { duration: 0.2, delay: 0 } }}
-          className="bg-[#421506] px-4 sm:px-7 lg:px-9 flex items-center gap-3 sm:gap-5 lg:gap-7 border-y-2 border-[#FCDA62]/70 z-10"
+          className="bg-[#421506] px-[2.5vw] flex items-center gap-[1.8vw] border-y-2 border-[#FCDA62]/70 z-10"
         >
           <span
-            className={`text-3xl sm:text-5xl lg:text-6xl font-bold tabular-nums drop-shadow ${
+            className={`text-[4.2vw] font-bold tabular-nums drop-shadow ${
               winnerSide === "A" ? "text-[#FCDA62]" : "text-white"
             }`}
             style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
@@ -1107,12 +1107,12 @@ function LowerThirdMatchIntro({
           <img
             src="/arena-class-logo.png"
             alt="Arena Class"
-            width={88}
-            height={88}
-            className="w-12 h-12 sm:w-18 sm:h-18 lg:w-22 lg:h-22 drop-shadow"
+            width={110}
+            height={110}
+            className="w-[5.5vw] h-[5.5vw] min-w-[44px] min-h-[44px] drop-shadow"
           />
           <span
-            className={`text-3xl sm:text-5xl lg:text-6xl font-bold tabular-nums drop-shadow ${
+            className={`text-[4.2vw] font-bold tabular-nums drop-shadow ${
               winnerSide === "B" ? "text-[#FCDA62]" : "text-white"
             }`}
             style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
@@ -1134,7 +1134,7 @@ function LowerThirdMatchIntro({
           }}
           exit={{ scaleX: 0, transition: { duration: 0.22, delay: 0, ease: "easeIn" } }}
           style={{ transformOrigin: "left center" }}
-          className={`bg-gradient-to-l from-[#8F2B00] via-[#B83B00] to-[#C23C00] rounded-r-2xl flex items-center justify-center px-4 sm:px-8 overflow-hidden border-y-2 border-r-2 ${
+          className={`bg-gradient-to-l from-[#8F2B00] via-[#B83B00] to-[#C23C00] rounded-r-2xl flex items-center justify-center px-[2.5vw] overflow-hidden border-y-2 border-r-2 ${
             winnerSide === "B" ? "border-[#FCDA62]" : "border-[#FCDA62]/70"
           }`}
         >
@@ -1145,7 +1145,7 @@ function LowerThirdMatchIntro({
               transition: { duration: 0.45, delay: entryDelay + 0.55, ease: "easeOut" },
             }}
             exit={{ opacity: 0, transition: { duration: 0.12, delay: 0 } }}
-            className="text-2xl sm:text-4xl lg:text-5xl leading-none font-extrabold text-white uppercase truncate tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+            className="text-[3.4vw] leading-none font-extrabold text-white uppercase truncate tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
             style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
           >
             {teamBName}
