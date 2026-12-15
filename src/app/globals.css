@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/* Keep root transparent so /overlay works natively in TikTok LIVE Studio / OBS */
+html,
+body {
+  background: transparent;
+  margin: 0;
+  padding: 0;
+}
+

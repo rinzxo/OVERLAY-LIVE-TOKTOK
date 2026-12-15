@@ -1,0 +1,396 @@
+import type {
+  BracketSlot,
+  DraftMatch,
+  DraftTeam,
+  Match,
+  ScannedBracket,
+} from "@/types/tournament";
+
+const TEAM_PALETTE = [
+  "#ef4444",
+  "#3b82f6",
+  "#10b981",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+  "#06b6d4",
+  "#f97316",
+];
+
+export function makeShortName(name: string): string {
+  const cleaned = name.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, "");
+  if (!cleaned) return "TBD";
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 1) return words[0].slice(0, 3);
+  return words
+    .slice(0, 3)
+    .map((w) => w[0])
+    .join("");
+}
+
+export function normalizeScannedBracket(raw: unknown): ScannedBracket {
+  const obj = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const rawTeams = Array.isArray(obj.teams) ? obj.teams : [];
+  const rawMatches = Array.isArray(obj.matches) ? obj.matches : [];
+
+  const teams: DraftTeam[] = rawTeams.map((t, idx) => {
+    const item = (t && typeof t === "object" ? t : {}) as Record<string, unknown>;
+    const name = String(item.name ?? `Tim ${idx + 1}`).trim() || `Tim ${idx + 1}`;
+    const shortRaw = String(item.short_name ?? "").trim();
+    const colorRaw = String(item.color ?? "").trim();
+    return {
+      temp_id: String(item.temp_id ?? `T${idx + 1}`),
+      name,
+      short_name: shortRaw ? shortRaw.toUpperCase().slice(0, 4) : makeShortName(name),
+      color: /^#[0-9a-fA-F]{6}$/.test(colorRaw)
+        ? colorRaw
+        : TEAM_PALETTE[idx % TEAM_PALETTE.length],
+    };
+  });
+
+  const validTeamIds = new Set(teams.map((t) => t.temp_id));
+
+  const matches: DraftMatch[] = rawMatches.map((m, idx) => {
+    const item = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+    const round = Math.max(1, Number(item.round) || 1);
+    const matchNumber = Math.max(1, Number(item.match_number) || idx + 1);
+    const slotRaw = String(item.next_match_slot ?? "").toUpperCase();
+    const nextSlot: BracketSlot | null =
+      slotRaw === "A" || slotRaw === "B" ? slotRaw : null;
+    const teamA = item.team_a_temp_id ? String(item.team_a_temp_id) : null;
+    const teamB = item.team_b_temp_id ? String(item.team_b_temp_id) : null;
+
+    return {
+      temp_id: String(item.temp_id ?? `M${idx + 1}`),
+      round,
+      match_number: matchNumber,
+      label: String(item.label ?? `Match ${matchNumber}`).trim() || `Match ${matchNumber}`,
+      team_a_temp_id: teamA && validTeamIds.has(teamA) ? teamA : null,
+      team_b_temp_id: teamB && validTeamIds.has(teamB) ? teamB : null,
+      next_match_temp_id: item.next_match_temp_id
+        ? String(item.next_match_temp_id)
+        : null,
+      next_match_slot: nextSlot,
+    };
+  });
+
+  const validMatchIds = new Set(matches.map((m) => m.temp_id));
+  for (const m of matches) {
+    if (
+      !m.next_match_temp_id ||
+      !validMatchIds.has(m.next_match_temp_id) ||
+      m.next_match_temp_id === m.temp_id
+    ) {
+      m.next_match_temp_id = null;
+      m.next_match_slot = null;
+    }
+  }
+
+  return { teams, matches };
+}
+
+/**
+ * Pure computation of bracket progression when finishing a match.
+ * Used both for client preview and unit verification.
+ */
+export function computeMatchFinish(
+  matches: Match[],
+  matchId: string,
+  winnerId: string
+): {
+  updatedMatches: Match[];
+  nextActiveMatchId: string | null;
+} {
+  const target = matches.find((m) => m.id === matchId);
+  if (!target) throw new Error(`Match not found: ${matchId}`);
+  if (winnerId !== target.team_a_id && winnerId !== target.team_b_id) {
+    throw new Error("Winner must be team_a_id or team_b_id of the match");
+  }
+
+  const updatedMatches = matches.map((m) => {
+    if (m.id === matchId) {
+      return {
+        ...m,
+        status: "finished" as const,
+        winner_id: winnerId,
+        timer_running: false,
+      };
+    }
+    if (target.next_match_id && m.id === target.next_match_id) {
+      if (target.next_match_slot === "A") {
+        return { ...m, team_a_id: winnerId };
+      }
+      if (target.next_match_slot === "B") {
+        return { ...m, team_b_id: winnerId };
+      }
+    }
+    return m;
+  });
+
+  const remaining = updatedMatches
+    .filter((m) => m.status !== "finished" && m.id !== matchId)
+    .sort((a, b) => a.round - b.round || a.match_number - b.match_number);
+
+  const nextActiveMatchId = remaining[0]?.id ?? null;
+
+  return { updatedMatches, nextActiveMatchId };
+}
+
+export function getDisplaySeconds(
+  match: Pick<Match, "timer_seconds" | "timer_running" | "timer_updated_at">,
+  nowMs = Date.now(),
+  maxSeconds?: number
+): number {
+  const base = Math.max(0, match.timer_seconds);
+  const raw = match.timer_running
+    ? base + Math.max(0, Math.floor((nowMs - new Date(match.timer_updated_at).getTime()) / 1000))
+    : base;
+  if (maxSeconds !== undefined && maxSeconds > 0) {
+    return Math.min(maxSeconds, raw);
+  }
+  return raw;
+}
+
+export function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+/**
+ * Parses operator-typed time ("MM:SS" or whole minutes like "15") into total seconds.
+ * Returns null if invalid.
+ */
+export function parseCustomClockInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const mins = Number(trimmed);
+    return mins >= 0 && mins <= 999 ? mins * 60 : null;
+  }
+  const match = trimmed.match(/^(\d{1,3}):(\d{1,2})$/);
+  if (!match) return null;
+  const mins = Number(match[1]);
+  const secs = Number(match[2]);
+  if (secs >= 60) return null;
+  return mins * 60 + secs;
+}
+
+export interface SplitBracketNode {
+  match: Match;
+  side: "L" | "R" | "C"; // Left half, Right half, or Center Final
+  depth: number; // 0 = Final, 1 = Semifinal, 2 = QF, ...
+  y: number; // Normalized vertical position in [0..1]
+  yA: number; // Incoming slot A vertical position in [0..1]
+  yB: number; // Incoming slot B vertical position in [0..1]
+  hasChildA: boolean;
+  hasChildB: boolean;
+}
+
+export interface SplitBracketLayout {
+  nodes: SplitBracketNode[];
+  finalMatch: Match | null;
+  maxDepthL: number;
+  maxDepthR: number;
+  leafCountL: number;
+  leafCountR: number;
+}
+
+/**
+ * Computes a symmetrical Left-vs-Right split knockout bracket tree (with BYE support)
+ * matching classic Indonesian tournament brackets (Left -> Center Final -> JUARA <- Right).
+ */
+export function buildSplitBracketLayout(matches: Match[]): SplitBracketLayout {
+  if (!matches.length) {
+    return {
+      nodes: [],
+      finalMatch: null,
+      maxDepthL: 1,
+      maxDepthR: 1,
+      leafCountL: 1,
+      leafCountR: 1,
+    };
+  }
+
+  const byId = new Map<string, Match>(matches.map((m) => [m.id, m]));
+  const childA = new Map<string, Match>();
+  const childB = new Map<string, Match>();
+
+  for (const m of matches) {
+    if (m.next_match_id && byId.has(m.next_match_id)) {
+      if (m.next_match_slot === "A" && !childA.has(m.next_match_id)) {
+        childA.set(m.next_match_id, m);
+      } else if (m.next_match_slot === "B" && !childB.has(m.next_match_id)) {
+        childB.set(m.next_match_id, m);
+      } else if (!childA.has(m.next_match_id)) {
+        childA.set(m.next_match_id, m);
+      } else if (!childB.has(m.next_match_id)) {
+        childB.set(m.next_match_id, m);
+      }
+    }
+  }
+
+  // Root = highest-round match with no outgoing next_match_id
+  const roots = matches
+    .filter((m) => !m.next_match_id || !byId.has(m.next_match_id))
+    .sort((a, b) => b.round - a.round || b.match_number - a.match_number);
+  const finalMatch = roots[0] ?? matches[matches.length - 1];
+
+  interface RawNode {
+    match: Match;
+    side: "L" | "R" | "C";
+    depth: number;
+    rawY: number;
+    rawYA: number;
+    rawYB: number;
+    hasChildA: boolean;
+    hasChildB: boolean;
+  }
+
+  function layoutSubtree(
+    root: Match | undefined,
+    side: "L" | "R",
+    startDepth: number
+  ): { items: RawNode[]; leafCount: number; maxDepth: number; rootY: number } {
+    if (!root) {
+      return { items: [], leafCount: 1, maxDepth: startDepth, rootY: 0 };
+    }
+
+    let cursor = 0;
+    let maxDepth = startDepth;
+    const items: RawNode[] = [];
+    const visited = new Set<string>();
+
+    function walk(m: Match, depth: number): number {
+      if (visited.has(m.id)) return cursor;
+      visited.add(m.id);
+      if (depth > maxDepth) maxDepth = depth;
+
+      const cA = childA.get(m.id);
+      const cB = childB.get(m.id);
+
+      const yA = cA ? walk(cA, depth + 1) : cursor++;
+      const yB = cB ? walk(cB, depth + 1) : cursor++;
+      const y = (yA + yB) / 2;
+
+      items.push({
+        match: m,
+        side,
+        depth,
+        rawY: y,
+        rawYA: yA,
+        rawYB: yB,
+        hasChildA: Boolean(cA),
+        hasChildB: Boolean(cB),
+      });
+      return y;
+    }
+
+    const rootY = walk(root, startDepth);
+    return { items, leafCount: Math.max(1, cursor), maxDepth, rootY };
+  }
+
+  const leftChild = childA.get(finalMatch.id);
+  const rightChild = childB.get(finalMatch.id);
+
+  const left = layoutSubtree(leftChild, "L", 1);
+  const right = layoutSubtree(rightChild, "R", 1);
+
+  const norm = (val: number, count: number) =>
+    count <= 1 ? 0.5 : (val + 0.5) / count;
+
+  const nodes: SplitBracketNode[] = [];
+
+  for (const item of left.items) {
+    nodes.push({
+      match: item.match,
+      side: "L",
+      depth: item.depth,
+      y: norm(item.rawY, left.leafCount),
+      yA: norm(item.rawYA, left.leafCount),
+      yB: norm(item.rawYB, left.leafCount),
+      hasChildA: item.hasChildA,
+      hasChildB: item.hasChildB,
+    });
+  }
+
+  for (const item of right.items) {
+    nodes.push({
+      match: item.match,
+      side: "R",
+      depth: item.depth,
+      y: norm(item.rawY, right.leafCount),
+      yA: norm(item.rawYA, right.leafCount),
+      yB: norm(item.rawYB, right.leafCount),
+      hasChildA: item.hasChildA,
+      hasChildB: item.hasChildB,
+    });
+  }
+
+  const finalYA = leftChild ? norm(left.rootY, left.leafCount) : 0.5;
+  const finalYB = rightChild ? norm(right.rootY, right.leafCount) : 0.5;
+  nodes.push({
+    match: finalMatch,
+    side: "C",
+    depth: 0,
+    y: (finalYA + finalYB) / 2,
+    yA: finalYA,
+    yB: finalYB,
+    hasChildA: Boolean(leftChild),
+    hasChildB: Boolean(rightChild),
+  });
+
+  return {
+    nodes,
+    finalMatch,
+    maxDepthL: left.maxDepth,
+    maxDepthR: right.maxDepth,
+    leafCountL: left.leafCount,
+    leafCountR: right.leafCount,
+  };
+}
+
+export function createSampleBracket(): ScannedBracket {
+  return {
+    teams: [
+      { temp_id: "T1", name: "Garuda Futsal", short_name: "GRD", color: "#ef4444" },
+      { temp_id: "T2", name: "Elang FC", short_name: "ELG", color: "#3b82f6" },
+      { temp_id: "T3", name: "Bintang Timur", short_name: "BTM", color: "#10b981" },
+      { temp_id: "T4", name: "Black Steel", short_name: "BLS", color: "#f59e0b" },
+    ],
+    matches: [
+      {
+        temp_id: "M1",
+        round: 1,
+        match_number: 1,
+        label: "Semifinal 1",
+        team_a_temp_id: "T1",
+        team_b_temp_id: "T2",
+        next_match_temp_id: "M3",
+        next_match_slot: "A",
+      },
+      {
+        temp_id: "M2",
+        round: 1,
+        match_number: 2,
+        label: "Semifinal 2",
+        team_a_temp_id: "T3",
+        team_b_temp_id: "T4",
+        next_match_temp_id: "M3",
+        next_match_slot: "B",
+      },
+      {
+        temp_id: "M3",
+        round: 2,
+        match_number: 3,
+        label: "Grand Final",
+        team_a_temp_id: null,
+        team_b_temp_id: null,
+        next_match_temp_id: null,
+        next_match_slot: null,
+      },
+    ],
+  };
+}
+

@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Next.js build & cache
+.next/
+out/
+tsconfig.tsbuildinfo
+
+# Local secrets (keep .env.local.example tracked)
+.env
+.env.local
+.env.*.local
+
+# Misc
+.DS_Store
+*.log

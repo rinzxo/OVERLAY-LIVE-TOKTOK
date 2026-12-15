@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kontrol Papan Skor Futsal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      padding: 14px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    h1 { font-size: 18px; font-weight: 800; }
+
+    .status {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #94a3b8;
+    }
+    .status.ok { background: #064e3b; color: #6ee7b7; }
+    .status.err { background: #7f1d1d; color: #fca5a5; }
+
+    .card {
+      background: #111c33;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .overlay-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+
+    .overlay-bar code {
+      flex: 1;
+      background: #0b1120;
+      padding: 8px 10px;
+      border-radius: 8px;
+      color: #38bdf8;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .clock-panel {
+      text-align: center;
+    }
+
+    .clock-display {
+      font-size: 46px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      margin: 4px 0 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .teams {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .teams { grid-template-columns: 1fr; }
+    }
+
+    .team-card {
+      background: #111c33;
+      border: 1px solid #1e293b;
+      border-top: 5px solid #ef4444;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .team-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: #0b1120;
+      border: 1px solid #334155;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 15px;
+      font-weight: 700;
+      text-transform: uppercase;
+      min-width: 0;
+    }
+
+    input[type="color"] {
+      width: 40px;
+      height: 38px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .big-score {
+      font-size: 48px;
+      font-weight: 900;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .foul-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0b1120;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .foul-count.warn { color: #f87171; }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1e293b;
+      color: #f8fafc;
+      transition: transform 0.08s, opacity 0.15s;
+      touch-action: manipulation;
+    }
+
+    button:active { transform: scale(0.96); }
+    button.primary { background: #0284c7; }
+    button.green { background: #16a34a; }
+    button.amber { background: #d97706; }
+    button.red { background: #dc2626; }
+    button.active { background: #38bdf8; color: #0b1120; }
+    button.grow { flex: 1; padding: 14px; font-size: 18px; }
+    button.sm { padding: 6px 12px; font-size: 13px; }
+
+    .section-label {
+      font-size: 12px;
+      color: #94a3b8;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Kontrol Papan Skor Futsal</h1>
+    <span class="status" id="status">Menghubungkan...</span>
+  </header>
+
+  <div class="card overlay-bar">
+    <code id="overlayUrl"></code>
+    <button class="sm primary" id="copyBtn">Salin URL Overlay</button>
+    <button class="sm" id="openBtn">Preview</button>
+  </div>
+
+  <div class="card clock-panel">
+    <div class="section-label">Waktu &amp; Babak</div>
+    <div class="row" id="periods" style="margin-bottom: 10px;">
+      <button class="sm" data-period="BABAK 1">BABAK 1</button>
+      <button class="sm" data-period="HT">HT</button>
+      <button class="sm" data-period="BABAK 2">BABAK 2</button>
+      <button class="sm" data-period="EXTRA">EXTRA</button>
+      <button class="sm" data-period="FT">FT</button>
+    </div>
+
+    <div class="clock-display" id="clock">20:00</div>
+
+    <div class="row" style="margin-bottom: 10px;">
+      <button class="green grow" id="toggleBtn">MULAI</button>
+      <button class="amber" id="resetTimerBtn">Reset Jam</button>
+    </div>
+
+    <div class="row" style="margin-bottom: 8px;">
+      <button class="sm" data-adj="-60">-1m</button>
+      <button class="sm" data-adj="-10">-10s</button>
+      <button class="sm" data-adj="10">+10s</button>
+      <button class="sm" data-adj="60">+1m</button>
+    </div>
+
+    <div class="row">
+      <button class="sm" data-preset="1200">20:00</button>
+      <button class="sm" data-preset="900">15:00</button>
+      <button class="sm" data-preset="600">10:00</button>
+      <button class="sm" data-preset="300">05:00</button>
+    </div>
+  </div>
+
+  <div class="teams" style="margin-bottom: 12px;">
+    <div class="team-card" id="homeCard">
+      <div class="team-head">
+        <input type="text" id="homeName" maxlength="14" aria-label="Nama Tim Kiri" />
+        <input type="color" id="homeColor" aria-label="Warna Tim Kiri" />
+      </div>
+      <div class="big-score" id="homeScore">0</div>
+      <div class="row">
+        <button class="grow" data-score="home:-1">-1</button>
+        <button class="green grow" data-score="home:1">+1 GOL</button>
+      </div>
+      <div class="foul-row">
+        <span>Foul: <span class="foul-count" id="homeFouls">0</span>/5</span>
+        <div class="row">
+          <button class="sm" data-foul="home:-1">-1</button>
+          <button class="sm amber" data-foul="home:1">+1</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="team-card" id="awayCard">
+      <div class="team-head">
+        <input type="text" id="awayName" maxlength="14" aria-label="Nama Tim Kanan" />
+        <input type="color" id="awayColor" aria-label="Warna Tim Kanan" />
+      </div>
+      <div class="big-score" id="awayScore">0</div>
+      <div class="row">
+        <button class="grow" data-score="away:-1">-1</button>
+        <button class="green grow" data-score="away:1">+1 GOL</button>
+      </div>
+      <div class="foul-row">
+        <span>Foul: <span class="foul-count" id="awayFouls">0</span>/5</span>
+        <div class="row">
+          <button class="sm" data-foul="away:-1">-1</button>
+          <button class="sm amber" data-foul="away:1">+1</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card row">
+    <button id="swapBtn">Tukar Posisi Tim</button>
+    <button id="resetFoulsBtn">Reset Foul</button>
+    <button class="red" id="resetMatchBtn">Reset Pertandingan</button>
+  </div>
+
+  <script>
+    const overlayUrl = `${location.origin}/overlay`;
+    document.getElementById('overlayUrl').textContent = overlayUrl;
+    document.getElementById('copyBtn').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(overlayUrl);
+        document.getElementById('copyBtn').textContent = 'Tersalin!';
+        setTimeout(() => (document.getElementById('copyBtn').textContent = 'Salin URL Overlay'), 1200);
+      } catch {}
+    };
+    document.getElementById('openBtn').onclick = () => window.open(overlayUrl, '_blank');
+
+    const statusEl = document.getElementById('status');
+    const clockEl = document.getElementById('clock');
+    const toggleBtn = document.getElementById('toggleBtn');
+
+    let state = null;
+    let syncedAt = performance.now();
+
+    async function send(payload) {
+      await fetch('/action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    }
+
+    function formatClock(ms) {
+      const clamped = Math.max(0, ms);
+      const totalSec = Math.ceil(clamped / 1000);
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderClock() {
+      if (!state) return;
+      const ms = state.running
+        ? Math.max(0, state.remainingMs - (performance.now() - syncedAt))
+        : state.remainingMs;
+      clockEl.textContent = formatClock(ms);
+    }
+
+    function syncInput(id, val) {
+      const el = document.getElementById(id);
+      if (document.activeElement !== el) el.value = val;
+    }
+
+    function applyState(next) {
+      state = next;
+      syncedAt = performance.now();
+
+      document.getElementById('homeCard').style.borderTopColor = state.home.color;
+      document.getElementById('awayCard').style.borderTopColor = state.away.color;
+      syncInput('homeName', state.home.name);
+      syncInput('awayName', state.away.name);
+      syncInput('homeColor', state.home.color);
+      syncInput('awayColor', state.away.color);
+
+      document.getElementById('homeScore').textContent = state.home.score;
+      document.getElementById('awayScore').textContent = state.away.score;
+
+      const hf = document.getElementById('homeFouls');
+      const af = document.getElementById('awayFouls');
+      hf.textContent = state.home.fouls;
+      af.textContent = state.away.fouls;
+      hf.classList.toggle('warn', state.home.fouls >= 5);
+      af.classList.toggle('warn', state.away.fouls >= 5);
+
+      toggleBtn.textContent = state.running ? 'PAUSE' : 'MULAI';
+      toggleBtn.className = state.running ? 'amber grow' : 'green grow';
+
+      document.querySelectorAll('[data-period]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.period === state.period);
+      });
+
+      renderClock();
+    }
+
+    toggleBtn.onclick = () => send({ type: 'timer_toggle' });
+    document.getElementById('resetTimerBtn').onclick = () => send({ type: 'timer_reset' });
+    document.getElementById('swapBtn').onclick = () => send({ type: 'swap' });
+    document.getElementById('resetFoulsBtn').onclick = () => send({ type: 'reset_fouls' });
+    document.getElementById('resetMatchBtn').onclick = () => {
+      if (confirm('Reset skor, foul, babak, dan jam?')) send({ type: 'reset_match' });
+    };
+
+    document.querySelectorAll('[data-period]').forEach((btn) => {
+      btn.onclick = () => send({ type: 'period', value: btn.dataset.period });
+    });
+    document.querySelectorAll('[data-adj]').forEach((btn) => {
+      btn.onclick = () => send({ type: 'timer_adjust', deltaSec: Number(btn.dataset.adj) });
+    });
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.onclick = () => send({ type: 'timer_set', seconds: Number(btn.dataset.preset) });
+    });
+    document.querySelectorAll('[data-score]').forEach((btn) => {
+      const [side, delta] = btn.dataset.score.split(':');
+      btn.onclick = () => send({ type: 'score', side, delta: Number(delta) });
+    });
+    document.querySelectorAll('[data-foul]').forEach((btn) => {
+      const [side, delta] = btn.dataset.foul.split(':');
+      btn.onclick = () => send({ type: 'foul', side, delta: Number(delta) });
+    });
+
+    ['home', 'away'].forEach((side) => {
+      const nameEl = document.getElementById(`${side}Name`);
+      const colorEl = document.getElementById(`${side}Color`);
+      nameEl.onchange = () => send({ type: 'team', side, name: nameEl.value });
+      colorEl.oninput = () => send({ type: 'team', side, color: colorEl.value });
+    });
+
+    function connect() {
+      const es = new EventSource('/events');
+      es.onopen = () => {
+        statusEl.textContent = 'Terhubung';
+        statusEl.className = 'status ok';
+      };
+      es.onmessage = (e) => applyState(JSON.parse(e.data));
+      es.onerror = () => {
+        statusEl.textContent = 'Terputus...';
+        statusEl.className = 'status err';
+        es.close();
+        setTimeout(connect, 1500);
+      };
+    }
+
+    connect();
+    setInterval(renderClock, 100);
+  </script>
+</body>
+</html>
