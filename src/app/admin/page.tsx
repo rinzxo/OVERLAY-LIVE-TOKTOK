@@ -372,6 +372,48 @@ export default function AdminControllerPage() {
     }
   }
 
+  async function handleSwapSides() {
+    if (!activeMatch) return;
+    setBusy(true);
+    try {
+      const supabase = getSupabase();
+      const { error: err } = await supabase
+        .from("matches")
+        .update({
+          team_a_id: activeMatch.team_b_id,
+          team_b_id: activeMatch.team_a_id,
+          score_a: activeMatch.score_b,
+          score_b: activeMatch.score_a,
+          yellow_a: activeMatch.yellow_b,
+          yellow_b: activeMatch.yellow_a,
+          red_a: activeMatch.red_b,
+          red_b: activeMatch.red_a,
+        })
+        .eq("id", activeMatch.id);
+      if (err) throw err;
+
+      if (currentPenalty) {
+        await emitOverlayEvent({
+          type: "penalty_update",
+          matchId: activeMatch.id,
+          penalty: {
+            ...currentPenalty,
+            kicksA: currentPenalty.kicksB,
+            kicksB: currentPenalty.kicksA,
+          },
+          timestamp: Date.now(),
+        });
+      }
+      await refresh();
+    } catch (err) {
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal menukar posisi tim."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleScore(side: BracketSlot, delta: 1 | -1) {
     if (!activeMatch) return;
     const col = side === "A" ? "score_a" : "score_b";
@@ -1012,10 +1054,18 @@ export default function AdminControllerPage() {
             </section>
 
             {/* 2. FOCAL POINT: Score & Cards Control Deck (Matches Overlay Left Gold / Right Burnt-Orange) */}
-            <section
-              aria-label="Kontrol Skor dan Kartu"
-              className="grid grid-cols-2 gap-3"
-            >
+            <section aria-label="Kontrol Skor dan Kartu" className="space-y-2">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleSwapSides}
+                  className={`min-h-[44px] px-3.5 rounded-lg bg-[#210E08] hover:bg-[#2E130A] border border-[#FCDA62]/55 text-[#FCDA62] text-xs font-extrabold uppercase tracking-wide cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition ${FOCUS_RING}`}
+                >
+                  Tukar Posisi Tim (Kiri ↔ Kanan)
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
               {(
                 [
                   {
@@ -1157,6 +1207,7 @@ export default function AdminControllerPage() {
                   </div>
                 </div>
               ))}
+              </div>
             </section>
 
             {/* 3. Clock, Stoppage Time & Limit Deck */}
