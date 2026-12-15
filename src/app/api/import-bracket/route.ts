@@ -2,6 +2,77 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase";
 import { normalizeScannedBracket } from "@/lib/bracket";
 
+const ALL_UUID_FILTER = "00000000-0000-0000-0000-000000000000";
+
+async function clearTournamentData() {
+  const supabase = getSupabase();
+
+  // Preserve operator's sponsors & saved minute templates across bracket resets
+  const { data: prevOverlay } = await supabase
+    .from("live_overlay_state")
+    .select("last_event")
+    .eq("id", 1)
+    .maybeSingle();
+  const prevEv =
+    prevOverlay?.last_event && typeof prevOverlay.last_event === "object"
+      ? (prevOverlay.last_event as Record<string, unknown>)
+      : {};
+
+  const preservedMeta: Record<string, unknown> = {};
+  if (Array.isArray(prevEv.sponsors)) preservedMeta.sponsors = prevEv.sponsors;
+  if (typeof prevEv.showSponsor === "boolean")
+    preservedMeta.showSponsor = prevEv.showSponsor;
+  if (Array.isArray(prevEv.timeTemplates))
+    preservedMeta.timeTemplates = prevEv.timeTemplates;
+  if (typeof prevEv.maxMinutes === "number")
+    preservedMeta.maxMinutes = prevEv.maxMinutes;
+
+  const { error: stateErr } = await supabase
+    .from("live_overlay_state")
+    .upsert({
+      id: 1,
+      active_match_id: null,
+      show_bracket: false,
+      last_event:
+        Object.keys(preservedMeta).length > 0
+          ? { type: "sponsor_update", ...preservedMeta, timestamp: Date.now() }
+          : null,
+      updated_at: new Date().toISOString(),
+    });
+  if (stateErr) throw new Error(stateErr.message);
+
+  // Clear self-referencing next_match_id links before deleting matches
+  await supabase
+    .from("matches")
+    .update({ next_match_id: null })
+    .neq("id", ALL_UUID_FILTER);
+
+  const { error: delMatchErr } = await supabase
+    .from("matches")
+    .delete()
+    .neq("id", ALL_UUID_FILTER);
+  if (delMatchErr) throw new Error(delMatchErr.message);
+
+  const { error: delTeamErr } = await supabase
+    .from("teams")
+    .delete()
+    .neq("id", ALL_UUID_FILTER);
+  if (delTeamErr) throw new Error(delTeamErr.message);
+
+  return preservedMeta;
+}
+
+export async function DELETE() {
+  try {
+    await clearTournamentData();
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Gagal menghapus data bagan.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   let body: { bracket?: unknown; replaceExisting?: boolean };
   try {
@@ -20,14 +91,10 @@ export async function POST(request: Request) {
 
   try {
     const supabase = getSupabase();
+    let preservedMeta: Record<string, unknown> = {};
 
     if (body.replaceExisting !== false) {
-      await supabase
-        .from("live_overlay_state")
-        .update({ active_match_id: null, last_event: null })
-        .eq("id", 1);
-      await supabase.from("matches").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-      await supabase.from("teams").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+      preservedMeta = await clearTournamentData();
     }
 
     // 1. Insert teams and map temp_id -> real UUID
@@ -114,8 +181,11 @@ export async function POST(request: Request) {
           active_match_id: firstMatchId,
           show_bracket: false,
           last_event: {
+            ...preservedMeta,
             type: "match_switch",
             matchId: firstMatchId,
+            addedMinutes: 0,
+            penalty: null,
             timestamp: Date.now(),
           },
           updated_at: new Date().toISOString(),

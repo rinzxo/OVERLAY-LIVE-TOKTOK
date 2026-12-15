@@ -21,6 +21,8 @@ export default function ImportBracketPage() {
   const [bracket, setBracket] = useState<ScannedBracket | null>(null);
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -81,6 +83,28 @@ export default function ImportBracketPage() {
       setError(err instanceof Error ? err.message : "Gagal menyimpan.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeleteTournament() {
+    setDeleting(true);
+    setError(null);
+    setSavedMsg(null);
+    try {
+      const res = await fetch("/api/import-bracket", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus data bagan.");
+      setBracket(null);
+      setImagePreview(null);
+      setConfirmDeleteOpen(false);
+      setSavedMsg(
+        "Semua data tim & pertandingan lama berhasil dihapus. Silakan scan atau input bagan baru."
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal menghapus data.");
+      setConfirmDeleteOpen(false);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -175,17 +199,27 @@ export default function ImportBracketPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setBracket(createSampleBracket());
-              setError(null);
-              setSavedMsg(null);
-            }}
-            className="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 border border-zinc-700 hover:border-sky-500/60"
-          >
-            Muat Contoh Bagan (4 Tim)
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-bold bg-red-500/15 border border-red-500/45 text-red-300 hover:bg-red-500/25 cursor-pointer disabled:opacity-50"
+            >
+              Hapus Data Lama
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBracket(createSampleBracket());
+                setError(null);
+                setSavedMsg(null);
+              }}
+              className="min-h-[40px] px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 border border-zinc-700 hover:border-sky-500/60 cursor-pointer"
+            >
+              Muat Contoh (4 Tim)
+            </button>
+          </div>
         </header>
 
         {/* Upload Area */}
@@ -448,7 +482,7 @@ export default function ImportBracketPage() {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="w-full py-4 rounded-2xl font-black text-base bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-50 flex items-center justify-center gap-2 transition"
+              className="w-full py-4 rounded-2xl font-black text-base bg-emerald-500 hover:bg-emerald-400 text-zinc-950 disabled:opacity-50 flex items-center justify-center gap-2 transition cursor-pointer"
             >
               {saving ? (
                 <>
@@ -459,6 +493,47 @@ export default function ImportBracketPage() {
                 "Simpan Bagan ke Supabase & Aktifkan Match 1"
               )}
             </button>
+          </div>
+        )}
+
+        {/* Confirm Delete Modal */}
+        {confirmDeleteOpen && (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="del-bracket-title"
+            onClick={() => !deleting && setConfirmDeleteOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-red-500/50 p-5 space-y-4 shadow-2xl"
+            >
+              <h2 id="del-bracket-title" className="text-base font-black text-red-300">
+                Hapus Semua Data Bagan?
+              </h2>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Seluruh tim dan pertandingan yang tersimpan di Supabase akan dihapus agar Anda bisa memasukkan bagan baru. Logo sponsor dan template menit tetap tersimpan.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setConfirmDeleteOpen(false)}
+                  className="min-h-[44px] rounded-xl bg-zinc-800 text-xs font-bold text-zinc-200 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleDeleteTournament}
+                  className="min-h-[44px] rounded-xl bg-red-600 hover:bg-red-500 text-xs font-black text-white cursor-pointer disabled:opacity-50"
+                >
+                  {deleting ? "Menghapus..." : "Ya, Hapus Semua"}
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

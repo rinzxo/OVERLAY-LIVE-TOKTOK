@@ -31,6 +31,7 @@ export default function AdminControllerPage() {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [warningMessage, setWarningMessage] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [tieWinnerPick, setTieWinnerPick] = useState<string>("");
   const [sponsorName, setSponsorName] = useState<string>("");
   const [uploadingSponsor, setUploadingSponsor] = useState(false);
@@ -41,15 +42,18 @@ export default function AdminControllerPage() {
     if (error) setWarningMessage(error);
   }, [error]);
 
-  // Allow closing the warning popup with Escape (R-32)
+  // Allow closing dialogs with Escape (R-32)
   useEffect(() => {
-    if (!warningMessage) return;
+    if (!warningMessage && !confirmClearOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setWarningMessage(null);
+      if (e.key === "Escape") {
+        setWarningMessage(null);
+        setConfirmClearOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [warningMessage]);
+  }, [warningMessage, confirmClearOpen]);
 
   const teamMap = useMemo(
     () => new Map<string, Team>(teams.map((t) => [t.id, t])),
@@ -289,6 +293,25 @@ export default function AdminControllerPage() {
     } catch (err) {
       setWarningMessage(
         err instanceof Error ? err.message : "Gagal mengatur sponsor utama."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClearAllTournamentData() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/import-bracket", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menghapus data bagan.");
+      setConfirmClearOpen(false);
+      setTieWinnerPick("");
+      await refresh();
+    } catch (err) {
+      setConfirmClearOpen(false);
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal menghapus data bagan."
       );
     } finally {
       setBusy(false);
@@ -1667,9 +1690,98 @@ export default function AdminControllerPage() {
                 </div>
               )}
             </section>
+
+            {/* 8. Reset / Delete Bracket Data */}
+            <section aria-label="Hapus Data Turnamen" className="pt-1">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmClearOpen(true)}
+                className={`w-full min-h-[46px] rounded-xl bg-[#2E0D06] hover:bg-[#4A1406] border border-[#EF4444]/60 text-[#FCA5A5] text-xs font-extrabold uppercase tracking-wider cursor-pointer disabled:cursor-not-allowed transition ${FOCUS_RING}`}
+              >
+                Hapus Data Bagan & Pertandingan Lama
+              </button>
+            </section>
           </>
         )}
       </main>
+
+      {/* CONFIRM DELETE BRACKET POP-UP MODAL */}
+      <AnimatePresence>
+        {confirmClearOpen && (
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="clear-dialog-title"
+            aria-describedby="clear-dialog-desc"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0.1 : 0.18 }}
+            onClick={() => !busy && setConfirmClearOpen(false)}
+            className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.92, y: 12 }
+              }
+              animate={
+                prefersReducedMotion
+                  ? { opacity: 1 }
+                  : { opacity: 1, scale: 1, y: 0 }
+              }
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.94, y: 8 }
+              }
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-xl overflow-hidden bg-[#210E08] border-2 border-[#EF4444] shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
+            >
+              <div className="bg-[#991B1B] px-4 py-2.5 border-b border-[#EF4444]">
+                <h2
+                  id="clear-dialog-title"
+                  className="text-lg leading-none font-extrabold uppercase tracking-wide text-white"
+                  style={{
+                    fontFamily: "var(--font-display-condensed), sans-serif",
+                  }}
+                >
+                  HAPUS DATA BAGAN?
+                </h2>
+              </div>
+              <div className="p-4 space-y-4">
+                <p
+                  id="clear-dialog-desc"
+                  className="text-sm leading-relaxed font-semibold text-[#FFF8F0]"
+                >
+                  Seluruh data tim dan pertandingan saat ini akan dihapus agar Anda bisa input bagan baru. Logo sponsor dan template menit tetap aman tersimpan.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setConfirmClearOpen(false)}
+                    className={`min-h-[44px] rounded-lg bg-[#2E130A] border border-[#EF7D4A]/40 text-[#F6C188] font-extrabold text-xs uppercase cursor-pointer ${FOCUS_RING}`}
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleClearAllTournamentData}
+                    className={`min-h-[44px] rounded-lg bg-[#EF4444] hover:bg-[#DC2626] text-white font-extrabold text-xs uppercase cursor-pointer disabled:opacity-50 ${FOCUS_RING}`}
+                  >
+                    {busy ? "Menghapus..." : "Ya, Hapus"}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* WARNING POP-UP MODAL (Closable with Escape, Backdrop, or Button) */}
       <AnimatePresence>
