@@ -18,10 +18,14 @@ const TEAM_PALETTE = [
 ];
 
 export function makeShortName(name: string): string {
-  const cleaned = name.trim().toUpperCase().replace(/[^A-Z0-9\s]/g, "");
+  const trimmed = name.trim().toUpperCase();
+  if (!trimmed) return "TBD";
+  // Keep compact class/team codes like "XII.G" or "XI.A" intact
+  if (trimmed.length <= 6 && !/\s/.test(trimmed)) return trimmed;
+  const cleaned = trimmed.replace(/[^A-Z0-9\s]/g, "");
   if (!cleaned) return "TBD";
   const words = cleaned.split(/\s+/).filter(Boolean);
-  if (words.length === 1) return words[0].slice(0, 3);
+  if (words.length === 1) return words[0].slice(0, 5);
   return words
     .slice(0, 3)
     .map((w) => w[0])
@@ -41,7 +45,7 @@ export function normalizeScannedBracket(raw: unknown): ScannedBracket {
     return {
       temp_id: String(item.temp_id ?? `T${idx + 1}`),
       name,
-      short_name: shortRaw ? shortRaw.toUpperCase().slice(0, 4) : makeShortName(name),
+      short_name: shortRaw ? shortRaw.toUpperCase().slice(0, 8) : makeShortName(name),
       color: /^#[0-9a-fA-F]{6}$/.test(colorRaw)
         ? colorRaw
         : TEAM_PALETTE[idx % TEAM_PALETTE.length],

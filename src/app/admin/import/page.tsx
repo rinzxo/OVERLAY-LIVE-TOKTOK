@@ -336,7 +336,7 @@ export default function ImportBracketPage() {
                     />
                     <input
                       type="text"
-                      maxLength={4}
+                      maxLength={8}
                       value={team.short_name}
                       onChange={(e) =>
                         updateTeam(idx, { short_name: e.target.value.toUpperCase() })

@@ -148,8 +148,16 @@ export default function TransparentOverlayPage() {
     activeAlert?.type === "match_finish" && activeAlert.finishedMatch
   );
 
-  const teamALabel = (teamA?.short_name || teamA?.name || "TIM A").toUpperCase();
-  const teamBLabel = (teamB?.short_name || teamB?.name || "TIM B").toUpperCase();
+  // Prefer full name for short names (e.g. "XII.G", "XI.A") so class letters are never cut off
+  const pickRibbonLabel = (team: Team | null, fallback: string) => {
+    if (!team) return fallback;
+    const full = team.name.trim();
+    if (full && full.length <= 8) return full.toUpperCase();
+    return (team.short_name || full || fallback).toUpperCase();
+  };
+
+  const teamALabel = pickRibbonLabel(teamA, "TIM A");
+  const teamBLabel = pickRibbonLabel(teamB, "TIM B");
 
   return (
     <div className="w-screen h-screen bg-transparent overflow-hidden relative select-none pointer-events-none flex flex-col items-center">
@@ -298,13 +306,13 @@ function SponsorBesideScoreboard({
   const [idx, setIdx] = useState(0);
 
   useEffect(() => {
-    if (sponsors.length <= 2) {
+    if (sponsors.length <= 1) {
       setIdx(0);
       return;
     }
     const id = setInterval(() => {
       setIdx((prev) => (prev + 1) % sponsors.length);
-    }, 8000);
+    }, 6000);
     return () => clearInterval(id);
   }, [sponsors.length]);
 
@@ -630,7 +638,11 @@ function ArenaClassLiveBracket({
                           fontFamily: "var(--font-display-condensed), sans-serif",
                         }}
                       >
-                        {(teamA?.short_name || teamA?.name || "TBD").slice(0, 7)}
+                        {(
+                          (teamA?.name && teamA.name.length <= 7
+                            ? teamA.name
+                            : teamA?.short_name || teamA?.name) || "TBD"
+                        ).slice(0, 7)}
                       </text>
                     )}
 
@@ -653,7 +665,11 @@ function ArenaClassLiveBracket({
                           fontFamily: "var(--font-display-condensed), sans-serif",
                         }}
                       >
-                        {(teamB?.short_name || teamB?.name || "TBD").slice(0, 7)}
+                        {(
+                          (teamB?.name && teamB.name.length <= 7
+                            ? teamB.name
+                            : teamB?.short_name || teamB?.name) || "TBD"
+                        ).slice(0, 7)}
                       </text>
                     )}
 
@@ -670,7 +686,14 @@ function ArenaClassLiveBracket({
                           fontFamily: "var(--font-display-condensed), sans-serif",
                         }}
                       >
-                        {(teamMap.get(m.winner_id)?.short_name || "").slice(0, 6)}
+                        {(() => {
+                          const w = teamMap.get(m.winner_id);
+                          const label =
+                            w?.name && w.name.length <= 6
+                              ? w.name
+                              : w?.short_name || w?.name || "";
+                          return label.slice(0, 6);
+                        })()}
                       </text>
                     )}
                   </motion.g>
