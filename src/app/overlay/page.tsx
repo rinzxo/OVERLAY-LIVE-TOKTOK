@@ -184,7 +184,7 @@ export default function TransparentOverlayPage() {
                 scale: 0.96,
                 transition: { duration: 0.18, delay: 0 },
               }}
-              className="w-[66vw] mx-auto relative"
+              className="w-[38vw] min-w-[300px] mx-auto relative"
             >
               <ArenaClassScoreboard
                 teamAName={teamALabel}
@@ -327,37 +327,37 @@ function SponsorBesideScoreboard({
   return (
     <div className="pointer-events-none">
       {/* Left Sponsor */}
-      <div className="absolute right-full mr-[2vw] top-[42%] -translate-y-1/2">
+      <div className="absolute right-full mr-[1.2vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`l-${leftSponsor.id}`}
             src={leftSponsor.logoUrl}
             alt={leftSponsor.name}
-            width={180}
-            height={120}
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            width={110}
+            height={76}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={{ duration: 0.28 }}
-            className="h-[7.5vw] max-h-[150px] min-h-[40px] w-auto max-w-[11vw] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+            className="h-[4.4vw] max-h-[86px] min-h-[34px] w-auto max-w-[7vw] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
 
       {/* Right Sponsor */}
-      <div className="absolute left-full ml-[2vw] top-[42%] -translate-y-1/2">
+      <div className="absolute left-full ml-[1.2vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`r-${rightSponsor.id}`}
             src={rightSponsor.logoUrl}
             alt={rightSponsor.name}
-            width={180}
-            height={120}
-            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            width={110}
+            height={76}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
             transition={{ duration: 0.28 }}
-            className="h-[7.5vw] max-h-[150px] min-h-[40px] w-auto max-w-[11vw] object-contain drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+            className="h-[4.4vw] max-h-[86px] min-h-[34px] w-auto max-w-[7vw] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
@@ -934,12 +934,12 @@ function ArenaClassStinger({
         <img
           src="/arena-class-wordmark.png"
           alt="Arena Class"
-          width={640}
-          height={375}
-          className="w-[38vw] min-w-[260px] h-auto drop-shadow-[0_14px_32px_rgba(0,0,0,0.45)]"
+          width={500}
+          height={292}
+          className="w-[28vw] min-w-[220px] h-auto drop-shadow-[0_14px_32px_rgba(0,0,0,0.45)]"
         />
         <span
-          className="inline-block px-[3vw] py-[0.6vw] rounded-full bg-[#FCDA62] text-[#C23C00] text-[2.2vw] font-extrabold tracking-widest uppercase shadow-lg"
+          className="inline-block px-[2.4vw] py-[0.45vw] rounded-full bg-[#FCDA62] text-[#C23C00] text-[1.6vw] font-extrabold tracking-widest uppercase shadow-lg"
           style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
         >
           {matchLabel}
@@ -951,9 +951,9 @@ function ArenaClassStinger({
           <img
             src={titleSponsor.logoUrl}
             alt={titleSponsor.name}
-            width={280}
-            height={110}
-            className="mt-[1.5vw] h-[6.5vw] min-h-[48px] w-auto max-w-[22vw] object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
+            width={220}
+            height={88}
+            className="mt-[1.2vw] h-[4.8vw] min-h-[40px] w-auto max-w-[18vw] object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.4)]"
           />
         )}
       </motion.div>
@@ -1002,7 +1002,7 @@ function LowerThirdMatchIntro({
         scale: 0.94,
         transition: { duration: 0.25, delay: 0, ease: "easeIn" },
       }}
-      className="absolute inset-x-0 bottom-0 w-[86vw] mx-auto flex flex-col items-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
+      className="absolute inset-x-0 bottom-0 w-[60vw] min-w-[320px] mx-auto flex flex-col items-center drop-shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
     >
       {/* All Active Sponsors Row above the Lower-Third Bar */}
       {sponsors.length > 0 && (
@@ -1014,7 +1014,7 @@ function LowerThirdMatchIntro({
             transition: { duration: 0.28, delay: entryDelay + 0.35 },
           }}
           exit={{ opacity: 0, transition: { duration: 0.15, delay: 0 } }}
-          className="mb-[1vw] flex flex-wrap items-center justify-center gap-[2vw] px-2"
+          className="mb-[0.7vw] flex flex-wrap items-center justify-center gap-[1.4vw] px-2"
         >
           {sponsors.map((sp) => (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -1022,9 +1022,9 @@ function LowerThirdMatchIntro({
               key={sp.id}
               src={sp.logoUrl}
               alt={sp.name}
-              width={160}
-              height={64}
-              className="h-[4.2vw] min-h-[32px] w-auto max-w-[12vw] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+              width={110}
+              height={44}
+              className="h-[2.8vw] min-h-[26px] w-auto max-w-[8vw] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
             />
           ))}
         </motion.div>
@@ -1039,7 +1039,7 @@ function LowerThirdMatchIntro({
           transition: { duration: 0.25, delay: entryDelay + 0.3 },
         }}
         exit={{ opacity: 0, transition: { duration: 0.15, delay: 0 } }}
-        className="px-[2.4vw] py-[0.4vw] rounded-t-xl bg-[#5A1E08] border-x-2 border-t-2 border-[#FCDA62]/55 flex items-center gap-[1vw] text-[1.4vw] font-bold tracking-wider text-[#FCDA62] uppercase"
+        className="px-[1.8vw] py-[0.3vw] rounded-t-xl bg-[#5A1E08] border-x-2 border-t-2 border-[#FCDA62]/55 flex items-center gap-[0.8vw] text-[1.05vw] font-bold tracking-wider text-[#FCDA62] uppercase"
         style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
       >
         <span>{topBadgeText}</span>
@@ -1052,7 +1052,7 @@ function LowerThirdMatchIntro({
       </motion.div>
 
       {/* Main Lower-Third Horizontal Bar */}
-      <div className="w-full grid grid-cols-[1fr_auto_1fr] items-stretch h-[7vw] min-h-[60px] max-h-[150px] relative">
+      <div className="w-full grid grid-cols-[1fr_auto_1fr] items-stretch h-[4.8vw] min-h-[54px] max-h-[104px] relative">
         {/* Left Wing (Team A — Yellow #FCDA62 unfolding right-to-left from center) */}
         <motion.div
           initial={{ scaleX: 0 }}
@@ -1066,7 +1066,7 @@ function LowerThirdMatchIntro({
           }}
           exit={{ scaleX: 0, transition: { duration: 0.22, delay: 0, ease: "easeIn" } }}
           style={{ transformOrigin: "right center" }}
-          className={`bg-gradient-to-r from-[#F2A761] via-[#FCDA62] to-[#FCDA62] rounded-l-2xl flex items-center justify-center gap-2 px-[2.5vw] overflow-hidden border-y-2 border-l-2 ${
+          className={`bg-gradient-to-r from-[#F2A761] via-[#FCDA62] to-[#FCDA62] rounded-l-xl flex items-center justify-center gap-2 px-[1.8vw] overflow-hidden border-y-2 border-l-2 ${
             winnerSide === "A" ? "border-white" : "border-[#FCDA62]"
           }`}
         >
@@ -1077,7 +1077,7 @@ function LowerThirdMatchIntro({
               transition: { duration: 0.45, delay: entryDelay + 0.55, ease: "easeOut" },
             }}
             exit={{ opacity: 0, transition: { duration: 0.12, delay: 0 } }}
-            className="text-[3.4vw] leading-none font-extrabold text-[#8A2200] uppercase truncate tracking-wide drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+            className="text-[2.2vw] leading-none font-extrabold text-[#8A2200] uppercase truncate tracking-wide drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
             style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
           >
             {teamAName}
@@ -1093,10 +1093,10 @@ function LowerThirdMatchIntro({
             transition: { duration: 0.3, delay: entryDelay + 0.07, ease: "easeOut" },
           }}
           exit={{ scale: 0.85, opacity: 0, transition: { duration: 0.2, delay: 0 } }}
-          className="bg-[#421506] px-[2.5vw] flex items-center gap-[1.8vw] border-y-2 border-[#FCDA62]/70 z-10"
+          className="bg-[#421506] px-[1.8vw] flex items-center gap-[1.3vw] border-y-2 border-[#FCDA62]/70 z-10"
         >
           <span
-            className={`text-[4.2vw] font-bold tabular-nums drop-shadow ${
+            className={`text-[2.8vw] font-bold tabular-nums drop-shadow ${
               winnerSide === "A" ? "text-[#FCDA62]" : "text-white"
             }`}
             style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
@@ -1107,12 +1107,12 @@ function LowerThirdMatchIntro({
           <img
             src="/arena-class-logo.png"
             alt="Arena Class"
-            width={110}
-            height={110}
-            className="w-[5.5vw] h-[5.5vw] min-w-[44px] min-h-[44px] drop-shadow"
+            width={76}
+            height={76}
+            className="w-[3.8vw] h-[3.8vw] min-w-[40px] min-h-[40px] drop-shadow"
           />
           <span
-            className={`text-[4.2vw] font-bold tabular-nums drop-shadow ${
+            className={`text-[2.8vw] font-bold tabular-nums drop-shadow ${
               winnerSide === "B" ? "text-[#FCDA62]" : "text-white"
             }`}
             style={{ fontFamily: "var(--font-score-rounded), sans-serif" }}
@@ -1134,7 +1134,7 @@ function LowerThirdMatchIntro({
           }}
           exit={{ scaleX: 0, transition: { duration: 0.22, delay: 0, ease: "easeIn" } }}
           style={{ transformOrigin: "left center" }}
-          className={`bg-gradient-to-l from-[#8F2B00] via-[#B83B00] to-[#C23C00] rounded-r-2xl flex items-center justify-center px-[2.5vw] overflow-hidden border-y-2 border-r-2 ${
+          className={`bg-gradient-to-l from-[#8F2B00] via-[#B83B00] to-[#C23C00] rounded-r-xl flex items-center justify-center px-[1.8vw] overflow-hidden border-y-2 border-r-2 ${
             winnerSide === "B" ? "border-[#FCDA62]" : "border-[#FCDA62]/70"
           }`}
         >
@@ -1145,7 +1145,7 @@ function LowerThirdMatchIntro({
               transition: { duration: 0.45, delay: entryDelay + 0.55, ease: "easeOut" },
             }}
             exit={{ opacity: 0, transition: { duration: 0.12, delay: 0 } }}
-            className="text-[3.4vw] leading-none font-extrabold text-white uppercase truncate tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
+            className="text-[2.2vw] leading-none font-extrabold text-white uppercase truncate tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
             style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
           >
             {teamBName}
