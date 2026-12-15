@@ -184,7 +184,7 @@ export default function TransparentOverlayPage() {
                 scale: 0.96,
                 transition: { duration: 0.18, delay: 0 },
               }}
-              className="w-[22vw] mx-auto relative"
+              className="w-[33vw] mx-auto relative"
             >
               <ArenaClassScoreboard
                 teamAName={teamALabel}
@@ -327,37 +327,37 @@ function SponsorBesideScoreboard({
   return (
     <div className="pointer-events-none">
       {/* Left Sponsor */}
-      <div className="absolute right-full mr-[0.8vw] top-[42%] -translate-y-1/2">
+      <div className="absolute right-full mr-[1.1vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`l-${leftSponsor.id}`}
             src={leftSponsor.logoUrl}
             alt={leftSponsor.name}
-            width={72}
-            height={48}
+            width={96}
+            height={64}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: 0.28 }}
-            className="h-[2.6vw] max-h-[54px] min-h-[18px] w-auto max-w-[4.5vw] object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]"
+            className="h-[3.8vw] max-h-[76px] min-h-[24px] w-auto max-w-[6vw] object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
 
       {/* Right Sponsor */}
-      <div className="absolute left-full ml-[0.8vw] top-[42%] -translate-y-1/2">
+      <div className="absolute left-full ml-[1.1vw] top-[42%] -translate-y-1/2">
         <AnimatePresence mode="wait">
           <motion.img
             key={`r-${rightSponsor.id}`}
             src={rightSponsor.logoUrl}
             alt={rightSponsor.name}
-            width={72}
-            height={48}
+            width={96}
+            height={64}
             initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
             transition={{ duration: 0.28 }}
-            className="h-[2.6vw] max-h-[54px] min-h-[18px] w-auto max-w-[4.5vw] object-contain drop-shadow-[0_3px_8px_rgba(0,0,0,0.45)]"
+            className="h-[3.8vw] max-h-[76px] min-h-[24px] w-auto max-w-[6vw] object-contain drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)]"
           />
         </AnimatePresence>
       </div>
