@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   buildSplitBracketLayout,
   computeMatchFinish,
+  computeMatchUndo,
   createSampleBracket,
   formatClock,
   getDisplaySeconds,
@@ -100,6 +101,17 @@ assert.equal(afterM2.nextActiveMatchId, "m3");
 
 // Reject invalid winner
 assert.throws(() => computeMatchFinish(matches, "m1", "t3"));
+
+// 2b. Undo finish match reverts status & clears next match slot
+const undoneM1 = computeMatchUndo(afterM1.updatedMatches, "m1");
+assert.equal(undoneM1.updatedMatches.find((m) => m.id === "m1")?.status, "live");
+assert.equal(undoneM1.updatedMatches.find((m) => m.id === "m1")?.winner_id, null);
+assert.equal(undoneM1.updatedMatches.find((m) => m.id === "m3")?.team_a_id, null);
+assert.deepEqual(undoneM1.clearNextSlot, { nextMatchId: "m3", slot: "A" });
+
+// Reject undo if downstream match is already finished
+const afterFinal = computeMatchFinish(afterM2.updatedMatches, "m3", "t1");
+assert.throws(() => computeMatchUndo(afterFinal.updatedMatches, "m1"));
 
 // 3. Clock calculation (count-up + cap)
 const now = new Date("2026-01-01T00:01:05.000Z").getTime();

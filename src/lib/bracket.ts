@@ -140,6 +140,60 @@ export function computeMatchFinish(
   return { updatedMatches, nextActiveMatchId };
 }
 
+/**
+ * Pure computation to undo a finished match:
+ * - Reverts match status back to "live" and clears winner_id (scores/cards/timer preserved).
+ * - Clears the winner from next_match_id[next_match_slot] only if it still holds that winner.
+ * - Rejects if the downstream next_match is already finished to protect bracket integrity.
+ */
+export function computeMatchUndo(
+  matches: Match[],
+  matchId: string
+): {
+  updatedMatches: Match[];
+  clearNextSlot: { nextMatchId: string; slot: BracketSlot } | null;
+} {
+  const target = matches.find((m) => m.id === matchId);
+  if (!target) throw new Error(`Match not found: ${matchId}`);
+  if (target.status !== "finished") {
+    throw new Error("Match ini belum berstatus selesai.");
+  }
+
+  let clearNextSlot: { nextMatchId: string; slot: BracketSlot } | null = null;
+  if (target.next_match_id && target.next_match_slot && target.winner_id) {
+    const nextMatch = matches.find((m) => m.id === target.next_match_id);
+    if (nextMatch) {
+      if (nextMatch.status === "finished") {
+        throw new Error(
+          "Match berikutnya di bagan sudah selesai. Undo match berikutnya terlebih dahulu."
+        );
+      }
+      const slotTeamId =
+        target.next_match_slot === "A" ? nextMatch.team_a_id : nextMatch.team_b_id;
+      if (slotTeamId === target.winner_id) {
+        clearNextSlot = {
+          nextMatchId: nextMatch.id,
+          slot: target.next_match_slot,
+        };
+      }
+    }
+  }
+
+  const updatedMatches = matches.map((m) => {
+    if (m.id === matchId) {
+      return { ...m, status: "live" as const, winner_id: null };
+    }
+    if (clearNextSlot && m.id === clearNextSlot.nextMatchId) {
+      return clearNextSlot.slot === "A"
+        ? { ...m, team_a_id: null }
+        : { ...m, team_b_id: null };
+    }
+    return m;
+  });
+
+  return { updatedMatches, clearNextSlot };
+}
+
 export function getDisplaySeconds(
   match: Pick<Match, "timer_seconds" | "timer_running" | "timer_updated_at">,
   nowMs = Date.now(),

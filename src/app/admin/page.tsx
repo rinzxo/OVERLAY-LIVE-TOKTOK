@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useTournamentRealtime } from "@/hooks/useTournamentRealtime";
 import {
   computeMatchFinish,
+  computeMatchUndo,
   formatClock,
   getDisplaySeconds,
 } from "@/lib/bracket";
@@ -840,6 +841,52 @@ export default function AdminControllerPage() {
     }
   }
 
+  async function handleUndoFinishMatch() {
+    if (!activeMatch) return;
+    setBusy(true);
+    try {
+      const { clearNextSlot } = computeMatchUndo(matches, activeMatch.id);
+      const supabase = getSupabase();
+
+      if (clearNextSlot) {
+        const slotCol = clearNextSlot.slot === "A" ? "team_a_id" : "team_b_id";
+        const { error: clearErr } = await supabase
+          .from("matches")
+          .update({ [slotCol]: null })
+          .eq("id", clearNextSlot.nextMatchId);
+        if (clearErr) throw clearErr;
+      }
+
+      const { error: reopenErr } = await supabase
+        .from("matches")
+        .update({
+          status: "live",
+          winner_id: null,
+        })
+        .eq("id", activeMatch.id);
+      if (reopenErr) throw reopenErr;
+
+      // Restore top scoreboard immediately on /overlay without replaying stinger
+      await emitOverlayEvent(
+        {
+          type: "time_add",
+          matchId: activeMatch.id,
+          timestamp: Date.now(),
+        },
+        activeMatch.id
+      );
+
+      setTieWinnerPick("");
+      await refresh();
+    } catch (err) {
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal membatalkan finish match."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleFinishMatch() {
     if (!activeMatch) return;
     if (!activeMatch.team_a_id || !activeMatch.team_b_id) {
@@ -1607,6 +1654,14 @@ export default function AdminControllerPage() {
                   <div className="w-full py-3 px-4 rounded-xl font-bold text-xs bg-[#210E08] border border-[#FCDA62]/50 text-[#FCDA62] text-center">
                     MATCH SELESAI (Lower Bar Full-Time tampil di overlay lalu menghilang)
                   </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleUndoFinishMatch}
+                    className={`w-full min-h-[48px] rounded-xl font-extrabold text-xs tracking-wide uppercase bg-[#2E130A] hover:bg-[#3B190E] border border-[#FCDA62]/65 text-[#FCDA62] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition ${FOCUS_RING}`}
+                  >
+                    Undo Finish (Buka Kembali Match Ini)
+                  </button>
                   {nextMatch && (
                     <button
                       type="button"
