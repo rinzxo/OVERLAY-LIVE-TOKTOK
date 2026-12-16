@@ -8,3 +8,24 @@ body {
   padding: 0;
 }
 
+@keyframes arena-marquee {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.arena-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: arena-marquee 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-marquee-track {
+    animation: none;
+  }
+}
+

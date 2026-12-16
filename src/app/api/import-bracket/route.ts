@@ -26,6 +26,10 @@ async function clearTournamentData() {
     preservedMeta.timeTemplates = prevEv.timeTemplates;
   if (typeof prevEv.maxMinutes === "number")
     preservedMeta.maxMinutes = prevEv.maxMinutes;
+  if (typeof prevEv.runningText === "string")
+    preservedMeta.runningText = prevEv.runningText;
+  if (typeof prevEv.showRunningText === "boolean")
+    preservedMeta.showRunningText = prevEv.showRunningText;
 
   const { error: stateErr } = await supabase
     .from("live_overlay_state")

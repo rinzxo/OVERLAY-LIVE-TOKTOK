@@ -64,11 +64,12 @@ export default function TransparentOverlayPage() {
     }
 
     lastSeenEventTs.current = lastEventTs;
-    // time_add, penalty_update, and sponsor_update update persistent HUD directly
+    // Persistent HUD updates never trigger transient takeover banners
     if (
       lastEvent.type === "time_add" ||
       lastEvent.type === "penalty_update" ||
-      lastEvent.type === "sponsor_update"
+      lastEvent.type === "sponsor_update" ||
+      lastEvent.type === "ticker_update"
     ) {
       return;
     }
@@ -138,6 +139,16 @@ export default function TransparentOverlayPage() {
     return sponsors.find((s) => s.isTitle) ?? sponsors[0] ?? null;
   }, [showSponsor, sponsors]);
 
+  const runningText: string = useMemo(() => {
+    const val = overlayState?.last_event?.runningText;
+    return typeof val === "string" ? val.trim() : "";
+  }, [overlayState?.last_event?.runningText]);
+
+  const showRunningText: boolean = useMemo(() => {
+    const val = overlayState?.last_event?.showRunningText;
+    return typeof val === "boolean" ? val : true;
+  }, [overlayState?.last_event?.showRunningText]);
+
   const isFinishedHidden = Boolean(
     activeMatch &&
       activeMatch.status === "finished" &&
@@ -146,6 +157,18 @@ export default function TransparentOverlayPage() {
 
   const showFullTimeBar = Boolean(
     activeAlert?.type === "match_finish" && activeAlert.finishedMatch
+  );
+
+  const activeLowerBarBusy = Boolean(
+    activeAlert?.type === "match_switch" ||
+      showFullTimeBar ||
+      overlayState?.show_bracket
+  );
+
+  const canShowTicker = Boolean(
+    !activeLowerBarBusy &&
+      showRunningText &&
+      (runningText.length > 0 || (showSponsor && sponsors.length > 0))
   );
 
   // Prefer full name for short names (e.g. "XII.G", "XI.A") so class letters are never cut off
@@ -256,6 +279,14 @@ export default function TransparentOverlayPage() {
                 entryDelay={0.18}
               />
             )}
+            {canShowTicker && (
+              <BroadcastLowerTicker
+                key="lower-ticker"
+                text={runningText}
+                sponsors={showSponsor ? sponsors : []}
+                reducedMotion={Boolean(prefersReducedMotion)}
+              />
+            )}
           </AnimatePresence>
         </div>
       </div>
@@ -287,6 +318,142 @@ export default function TransparentOverlayPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * Persistent Lower-Bar Running Text Ticker that flips every 6 seconds between:
+ * - Continuous scrolling running text (edited in /admin)
+ * - Sponsor logos strip
+ * Automatically hidden whenever Intro Match, Full-Time lower bar, or Live Bracket is active.
+ */
+function BroadcastLowerTicker({
+  text,
+  sponsors,
+  reducedMotion,
+}: {
+  text: string;
+  sponsors: SponsorItem[];
+  reducedMotion: boolean;
+}) {
+  const hasText = text.length > 0;
+  const hasSponsors = sponsors.length > 0;
+  const [showSponsorsMode, setShowSponsorsMode] = useState(!hasText && hasSponsors);
+
+  useEffect(() => {
+    if (!hasText) {
+      setShowSponsorsMode(true);
+      return;
+    }
+    if (!hasSponsors) {
+      setShowSponsorsMode(false);
+      return;
+    }
+    const id = setInterval(() => {
+      setShowSponsorsMode((prev) => !prev);
+    }, 6000);
+    return () => clearInterval(id);
+  }, [hasText, hasSponsors]);
+
+  return (
+    <motion.div
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
+      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+      style={{ perspective: 900 }}
+      className="absolute inset-x-0 bottom-0 w-[68vw] min-w-[300px] mx-auto"
+    >
+      <div className="h-[3.1vw] min-h-[36px] max-h-[60px] rounded-xl overflow-hidden bg-[#2A0C03]/92 border-2 border-[#EF7D4A] shadow-[0_8px_20px_rgba(0,0,0,0.45)] flex items-stretch">
+        {/* Left Arena Class Identity Tag */}
+        <div className="bg-[#EF7D4A] px-[1.2vw] min-w-[78px] flex items-center justify-center gap-1.5 shrink-0 border-r-2 border-[#FCDA62]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/arena-class-logo.png"
+            alt="Arena Class"
+            width={28}
+            height={28}
+            className="w-[2vw] h-[2vw] min-w-[22px] min-h-[22px] shrink-0"
+          />
+          <span
+            className="text-[1.1vw] min-text-[11px] font-extrabold uppercase tracking-wider text-[#2A0C03] whitespace-nowrap"
+            style={{ fontFamily: "var(--font-display-condensed), sans-serif" }}
+          >
+            {showSponsorsMode ? "SPONSOR" : "INFO LIVE"}
+          </span>
+        </div>
+
+        {/* 6-Second 3D Flip Viewport (Running Text <-> Sponsor Logos) */}
+        <div className="flex-1 min-w-0 relative overflow-hidden flex items-center">
+          <AnimatePresence mode="wait">
+            {showSponsorsMode && hasSponsors ? (
+              <motion.div
+                key="ticker-sponsors"
+                initial={
+                  reducedMotion
+                    ? { opacity: 0 }
+                    : { rotateX: 90, opacity: 0 }
+                }
+                animate={{ rotateX: 0, opacity: 1 }}
+                exit={
+                  reducedMotion
+                    ? { opacity: 0 }
+                    : { rotateX: -90, opacity: 0 }
+                }
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full h-full flex items-center justify-center gap-[1.8vw] px-[1.5vw] overflow-hidden"
+              >
+                {sponsors.map((sp) => (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    key={sp.id}
+                    src={sp.logoUrl}
+                    alt={sp.name}
+                    width={96}
+                    height={36}
+                    className="h-[2.1vw] min-h-[22px] max-h-[42px] w-auto max-w-[8vw] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] shrink-0"
+                  />
+                ))}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="ticker-text"
+                initial={
+                  reducedMotion
+                    ? { opacity: 0 }
+                    : { rotateX: 90, opacity: 0 }
+                }
+                animate={{ rotateX: 0, opacity: 1 }}
+                exit={
+                  reducedMotion
+                    ? { opacity: 0 }
+                    : { rotateX: -90, opacity: 0 }
+                }
+                transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                className="w-full h-full flex items-center overflow-hidden"
+              >
+                <div className="arena-marquee-track items-center">
+                  {[0, 1].map((dup) => (
+                    <span
+                      key={dup}
+                      className="text-[1.45vw] font-extrabold uppercase tracking-wider text-[#FFF8F0] whitespace-nowrap pr-[5vw]"
+                      style={{
+                        fontFamily: "var(--font-display-condensed), sans-serif",
+                      }}
+                    >
+                      {text}
+                      <span className="text-[#FCDA62] mx-[2.5vw]">•</span>
+                      {text}
+                      <span className="text-[#FCDA62] mx-[2.5vw]">•</span>
+                    </span>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 

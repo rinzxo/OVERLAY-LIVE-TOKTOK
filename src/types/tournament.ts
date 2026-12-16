@@ -71,7 +71,8 @@ export interface OverlayEvent {
     | "time_add"
     | "penalty_update"
     | "penalty_miss"
-    | "sponsor_update";
+    | "sponsor_update"
+    | "ticker_update";
   team?: BracketSlot;
   teamName?: string;
   teamColor?: string;
@@ -83,6 +84,8 @@ export interface OverlayEvent {
   penalty?: PenaltyState | null;
   sponsors?: SponsorItem[];
   showSponsor?: boolean;
+  runningText?: string;
+  showRunningText?: boolean;
   finishedMatch?: FinishedMatchSummary;
   timestamp: number;
 }

@@ -37,6 +37,8 @@ export default function AdminControllerPage() {
   const [sponsorName, setSponsorName] = useState<string>("");
   const [uploadingSponsor, setUploadingSponsor] = useState(false);
   const [customMinutesInput, setCustomMinutesInput] = useState<string>("");
+  const [runningTextDraft, setRunningTextDraft] = useState<string>("");
+  const [runningTextDirty, setRunningTextDirty] = useState(false);
 
   // Surface Supabase connection/load errors through the same warning popup
   useEffect(() => {
@@ -144,6 +146,23 @@ export default function AdminControllerPage() {
     return typeof val === "boolean" ? val : true;
   }, [overlayState?.last_event?.showSponsor]);
 
+  const currentRunningText: string = useMemo(() => {
+    const val = overlayState?.last_event?.runningText;
+    return typeof val === "string" ? val : "";
+  }, [overlayState?.last_event?.runningText]);
+
+  const showRunningText: boolean = useMemo(() => {
+    const val = overlayState?.last_event?.showRunningText;
+    return typeof val === "boolean" ? val : true;
+  }, [overlayState?.last_event?.showRunningText]);
+
+  // Keep draft input synced with DB unless operator is actively typing
+  useEffect(() => {
+    if (!runningTextDirty) {
+      setRunningTextDraft(currentRunningText);
+    }
+  }, [currentRunningText, runningTextDirty]);
+
   const timeTemplates: number[] = useMemo(() => {
     const raw = overlayState?.last_event?.timeTemplates;
     if (!Array.isArray(raw)) return DEFAULT_TIME_TEMPLATES;
@@ -177,6 +196,12 @@ export default function AdminControllerPage() {
       event.sponsors !== undefined ? event.sponsors : currentSponsors;
     const preservedShowSponsor =
       event.showSponsor !== undefined ? event.showSponsor : showSponsor;
+    const preservedRunningText =
+      event.runningText !== undefined ? event.runningText : currentRunningText;
+    const preservedShowRunningText =
+      event.showRunningText !== undefined
+        ? event.showRunningText
+        : showRunningText;
     const payload: Record<string, unknown> = {
       id: 1,
       last_event: {
@@ -187,6 +212,8 @@ export default function AdminControllerPage() {
         penalty: preservedPenalty,
         sponsors: preservedSponsors,
         showSponsor: preservedShowSponsor,
+        runningText: preservedRunningText,
+        showRunningText: preservedShowRunningText,
       },
       updated_at: new Date().toISOString(),
     };
@@ -195,6 +222,45 @@ export default function AdminControllerPage() {
       .from("live_overlay_state")
       .upsert(payload);
     if (err) throw err;
+  }
+
+  async function handleSaveRunningText(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await emitOverlayEvent({
+        type: "ticker_update",
+        matchId: activeMatch?.id,
+        runningText: runningTextDraft.trim(),
+        showRunningText: true,
+        timestamp: Date.now(),
+      });
+      setRunningTextDirty(false);
+    } catch (err) {
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal menyimpan running text."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleRunningText() {
+    setBusy(true);
+    try {
+      await emitOverlayEvent({
+        type: "ticker_update",
+        matchId: activeMatch?.id,
+        showRunningText: !showRunningText,
+        timestamp: Date.now(),
+      });
+    } catch (err) {
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal mengubah status running text."
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleToggleSponsor() {
@@ -1795,6 +1861,67 @@ export default function AdminControllerPage() {
                   ))}
                 </div>
               )}
+            </section>
+
+            {/* 7b. Running Text Lower Bar Editor */}
+            <section
+              aria-label="Running Text Lower Bar"
+              className="rounded-xl bg-[#210E08] border border-[#EF7D4A]/45 p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2
+                    className="text-base leading-none font-extrabold uppercase tracking-wide text-[#FCDA62]"
+                    style={{
+                      fontFamily: "var(--font-display-condensed), sans-serif",
+                    }}
+                  >
+                    Running Text Lower Bar
+                  </h2>
+                  <p className="text-[11px] text-[#F6C188] mt-0.5">
+                    Jalan terus & flip per 6 detik dengan logo sponsor (otomatis sembunyi saat intro/bracket)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleToggleRunningText}
+                  className={`min-h-[44px] px-3 rounded-lg text-xs font-extrabold uppercase border cursor-pointer shrink-0 disabled:cursor-not-allowed ${FOCUS_RING} ${
+                    showRunningText
+                      ? "bg-[#FCDA62] border-[#FCDA62] text-[#2A0C03]"
+                      : "bg-[#140905] border-[#EF7D4A]/40 text-[#F6C188]"
+                  }`}
+                >
+                  {showRunningText ? "ON" : "OFF"}
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveRunningText} className="space-y-2">
+                <label
+                  htmlFor="running-text-input"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#F6C188]"
+                >
+                  Isi Running Text
+                </label>
+                <textarea
+                  id="running-text-input"
+                  rows={2}
+                  value={runningTextDraft}
+                  onChange={(e) => {
+                    setRunningTextDraft(e.target.value);
+                    setRunningTextDirty(true);
+                  }}
+                  placeholder="Contoh: ARENA CLASS FUTSAL 2026 • SMAN 2 BABELAN • DUKUNG TIM FAVORITMU!"
+                  className={`w-full rounded-lg bg-[#140905] border border-[#EF7D4A]/45 p-2.5 text-sm text-[#FFF8F0] placeholder:text-[#F6C188]/45 ${FOCUS_RING}`}
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className={`w-full min-h-[44px] rounded-lg bg-[#EF7D4A] hover:bg-[#F59264] text-[#140905] text-xs font-extrabold uppercase tracking-wide cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition ${FOCUS_RING}`}
+                >
+                  Simpan & Tampilkan Running Text
+                </button>
+              </form>
             </section>
 
             {/* 8. Reset / Delete Bracket Data */}
