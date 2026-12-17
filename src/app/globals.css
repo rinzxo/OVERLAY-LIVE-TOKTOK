@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --font-display-condensed: "Barlow Condensed", sans-serif;
+  --font-score-rounded: "Fredoka", sans-serif;
+}
+
 /* Keep root transparent so /overlay works natively in TikTok LIVE Studio / OBS */
 html,
 body {

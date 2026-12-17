@@ -1,18 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Fredoka } from "next/font/google";
 import "./globals.css";
-
-const barlowCondensed = Barlow_Condensed({
-  subsets: ["latin"],
-  weight: ["700", "800"],
-  variable: "--font-display-condensed",
-});
-
-const fredoka = Fredoka({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-score-rounded",
-});
 
 export const metadata: Metadata = {
   title: "Futsal Live Studio — Tournament & TikTok 9:16 Overlay",
@@ -31,7 +18,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${barlowCondensed.variable} ${fredoka.variable}`}>
+    <html lang="id">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Fredoka:wght@600;700&display=swap"
+        />
+      </head>
       <body className="antialiased font-sans">{children}</body>
     </html>
   );
