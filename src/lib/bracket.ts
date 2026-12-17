@@ -93,9 +93,61 @@ export function normalizeScannedBracket(raw: unknown): ScannedBracket {
   return { teams, matches };
 }
 
+export function isThirdPlaceMatch(match: Pick<Match, "label" | "next_match_id">): boolean {
+  if (match.next_match_id) return false;
+  return /juara\s*3|juara\s*ketiga|3rd|third\s*place/i.test(match.label || "");
+}
+
+export function findFinalMatch(matches: Match[]): Match | null {
+  const treeMatches = matches.filter((m) => !isThirdPlaceMatch(m));
+  if (!treeMatches.length) return null;
+  const byId = new Map<string, Match>(treeMatches.map((m) => [m.id, m]));
+  const roots = treeMatches
+    .filter((m) => !m.next_match_id || !byId.has(m.next_match_id))
+    .sort((a, b) => b.round - a.round || b.match_number - a.match_number);
+  return roots[0] ?? treeMatches[treeMatches.length - 1];
+}
+
+/**
+ * Returns the current losers of the two Semifinal matches (the matches feeding the Grand Final).
+ * Slot A loser comes from SF feeding Final slot A; Slot B loser comes from SF feeding Final slot B.
+ */
+export function getSemifinalLosers(matches: Match[]): {
+  finalMatch: Match | null;
+  loserA: string | null;
+  loserB: string | null;
+  hasSemifinals: boolean;
+} {
+  const finalMatch = findFinalMatch(matches);
+  if (!finalMatch) {
+    return { finalMatch: null, loserA: null, loserB: null, hasSemifinals: false };
+  }
+  const semis = matches.filter((m) => m.next_match_id === finalMatch.id);
+  const sfA = semis.find((m) => m.next_match_slot === "A") ?? semis[0] ?? null;
+  const sfB =
+    semis.find((m) => m.next_match_slot === "B" && m.id !== sfA?.id) ??
+    semis.find((m) => m.id !== sfA?.id) ??
+    null;
+
+  const loserOf = (m: Match | null): string | null => {
+    if (!m || m.status !== "finished" || !m.winner_id) return null;
+    if (m.winner_id === m.team_a_id) return m.team_b_id;
+    if (m.winner_id === m.team_b_id) return m.team_a_id;
+    return null;
+  };
+
+  return {
+    finalMatch,
+    loserA: loserOf(sfA),
+    loserB: loserOf(sfB),
+    hasSemifinals: semis.length > 0,
+  };
+}
+
 /**
  * Pure computation of bracket progression when finishing a match.
- * Used both for client preview and unit verification.
+ * Advances winner into next_match_id[slot], and if this match is a Semifinal and a
+ * Third-Place match ("Perebutan Juara 3") exists, routes the loser there automatically.
  */
 export function computeMatchFinish(
   matches: Match[],
@@ -104,11 +156,37 @@ export function computeMatchFinish(
 ): {
   updatedMatches: Match[];
   nextActiveMatchId: string | null;
+  thirdPlacePlacement: { matchId: string; slot: BracketSlot; loserId: string } | null;
 } {
   const target = matches.find((m) => m.id === matchId);
   if (!target) throw new Error(`Match not found: ${matchId}`);
   if (winnerId !== target.team_a_id && winnerId !== target.team_b_id) {
     throw new Error("Winner must be team_a_id or team_b_id of the match");
+  }
+
+  const loserId =
+    winnerId === target.team_a_id ? target.team_b_id : target.team_a_id;
+  const finalMatch = findFinalMatch(matches);
+  const thirdPlaceMatch = matches.find((m) => isThirdPlaceMatch(m)) ?? null;
+
+  let thirdPlacePlacement: {
+    matchId: string;
+    slot: BracketSlot;
+    loserId: string;
+  } | null = null;
+
+  if (
+    thirdPlaceMatch &&
+    finalMatch &&
+    target.next_match_id === finalMatch.id &&
+    target.next_match_slot &&
+    loserId
+  ) {
+    thirdPlacePlacement = {
+      matchId: thirdPlaceMatch.id,
+      slot: target.next_match_slot,
+      loserId,
+    };
   }
 
   const updatedMatches = matches.map((m) => {
@@ -128,6 +206,11 @@ export function computeMatchFinish(
         return { ...m, team_b_id: winnerId };
       }
     }
+    if (thirdPlacePlacement && m.id === thirdPlacePlacement.matchId) {
+      return thirdPlacePlacement.slot === "A"
+        ? { ...m, team_a_id: thirdPlacePlacement.loserId }
+        : { ...m, team_b_id: thirdPlacePlacement.loserId };
+    }
     return m;
   });
 
@@ -137,14 +220,15 @@ export function computeMatchFinish(
 
   const nextActiveMatchId = remaining[0]?.id ?? null;
 
-  return { updatedMatches, nextActiveMatchId };
+  return { updatedMatches, nextActiveMatchId, thirdPlacePlacement };
 }
 
 /**
  * Pure computation to undo a finished match:
  * - Reverts match status back to "live" and clears winner_id (scores/cards/timer preserved).
  * - Clears the winner from next_match_id[next_match_slot] only if it still holds that winner.
- * - Rejects if the downstream next_match is already finished to protect bracket integrity.
+ * - Also clears the loser from the Third-Place match if this was a Semifinal.
+ * - Rejects if the downstream next_match or Third-Place match is already finished.
  */
 export function computeMatchUndo(
   matches: Match[],
@@ -152,6 +236,7 @@ export function computeMatchUndo(
 ): {
   updatedMatches: Match[];
   clearNextSlot: { nextMatchId: string; slot: BracketSlot } | null;
+  clearThirdPlaceSlot: { matchId: string; slot: BracketSlot } | null;
 } {
   const target = matches.find((m) => m.id === matchId);
   if (!target) throw new Error(`Match not found: ${matchId}`);
@@ -179,6 +264,35 @@ export function computeMatchUndo(
     }
   }
 
+  let clearThirdPlaceSlot: { matchId: string; slot: BracketSlot } | null = null;
+  const finalMatch = findFinalMatch(matches);
+  const thirdPlaceMatch = matches.find((m) => isThirdPlaceMatch(m)) ?? null;
+  if (
+    thirdPlaceMatch &&
+    finalMatch &&
+    target.next_match_id === finalMatch.id &&
+    target.next_match_slot &&
+    target.winner_id
+  ) {
+    const loserId =
+      target.winner_id === target.team_a_id ? target.team_b_id : target.team_a_id;
+    if (thirdPlaceMatch.status === "finished") {
+      throw new Error(
+        "Match Perebutan Juara 3 sudah selesai. Undo Perebutan Juara 3 terlebih dahulu."
+      );
+    }
+    const thirdSlotTeam =
+      target.next_match_slot === "A"
+        ? thirdPlaceMatch.team_a_id
+        : thirdPlaceMatch.team_b_id;
+    if (loserId && thirdSlotTeam === loserId) {
+      clearThirdPlaceSlot = {
+        matchId: thirdPlaceMatch.id,
+        slot: target.next_match_slot,
+      };
+    }
+  }
+
   const updatedMatches = matches.map((m) => {
     if (m.id === matchId) {
       return { ...m, status: "live" as const, winner_id: null };
@@ -188,10 +302,15 @@ export function computeMatchUndo(
         ? { ...m, team_a_id: null }
         : { ...m, team_b_id: null };
     }
+    if (clearThirdPlaceSlot && m.id === clearThirdPlaceSlot.matchId) {
+      return clearThirdPlaceSlot.slot === "A"
+        ? { ...m, team_a_id: null }
+        : { ...m, team_b_id: null };
+    }
     return m;
   });
 
-  return { updatedMatches, clearNextSlot };
+  return { updatedMatches, clearNextSlot, clearThirdPlaceSlot };
 }
 
 export function getDisplaySeconds(
@@ -249,6 +368,7 @@ export interface SplitBracketNode {
 export interface SplitBracketLayout {
   nodes: SplitBracketNode[];
   finalMatch: Match | null;
+  thirdPlaceMatch: Match | null;
   maxDepthL: number;
   maxDepthR: number;
   leafCountL: number;
@@ -257,13 +377,18 @@ export interface SplitBracketLayout {
 
 /**
  * Computes a symmetrical Left-vs-Right split knockout bracket tree (with BYE support)
- * matching classic Indonesian tournament brackets (Left -> Center Final -> JUARA <- Right).
+ * matching classic Indonesian tournament brackets (Left -> Center Final -> JUARA <- Right),
+ * keeping any Third-Place match ("Perebutan Juara 3") separate below the Final bridge.
  */
 export function buildSplitBracketLayout(matches: Match[]): SplitBracketLayout {
-  if (!matches.length) {
+  const thirdPlaceMatch = matches.find((m) => isThirdPlaceMatch(m)) ?? null;
+  const treeMatches = matches.filter((m) => m.id !== thirdPlaceMatch?.id);
+
+  if (!treeMatches.length) {
     return {
       nodes: [],
       finalMatch: null,
+      thirdPlaceMatch,
       maxDepthL: 1,
       maxDepthR: 1,
       leafCountL: 1,
@@ -271,11 +396,11 @@ export function buildSplitBracketLayout(matches: Match[]): SplitBracketLayout {
     };
   }
 
-  const byId = new Map<string, Match>(matches.map((m) => [m.id, m]));
+  const byId = new Map<string, Match>(treeMatches.map((m) => [m.id, m]));
   const childA = new Map<string, Match>();
   const childB = new Map<string, Match>();
 
-  for (const m of matches) {
+  for (const m of treeMatches) {
     if (m.next_match_id && byId.has(m.next_match_id)) {
       if (m.next_match_slot === "A" && !childA.has(m.next_match_id)) {
         childA.set(m.next_match_id, m);
@@ -290,10 +415,10 @@ export function buildSplitBracketLayout(matches: Match[]): SplitBracketLayout {
   }
 
   // Root = highest-round match with no outgoing next_match_id
-  const roots = matches
+  const roots = treeMatches
     .filter((m) => !m.next_match_id || !byId.has(m.next_match_id))
     .sort((a, b) => b.round - a.round || b.match_number - a.match_number);
-  const finalMatch = roots[0] ?? matches[matches.length - 1];
+  const finalMatch = roots[0] ?? treeMatches[treeMatches.length - 1];
 
   interface RawNode {
     match: Match;
@@ -402,6 +527,7 @@ export function buildSplitBracketLayout(matches: Match[]): SplitBracketLayout {
   return {
     nodes,
     finalMatch,
+    thirdPlaceMatch,
     maxDepthL: left.maxDepth,
     maxDepthR: right.maxDepth,
     leafCountL: left.leafCount,

@@ -9,6 +9,8 @@ import {
   computeMatchUndo,
   formatClock,
   getDisplaySeconds,
+  getSemifinalLosers,
+  isThirdPlaceMatch,
 } from "@/lib/bracket";
 import { getSupabase } from "@/lib/supabase";
 import type {
@@ -907,11 +909,75 @@ export default function AdminControllerPage() {
     }
   }
 
+  const thirdPlaceMatch = useMemo(
+    () => matches.find((m) => isThirdPlaceMatch(m)) ?? null,
+    [matches]
+  );
+
+  const semifinalInfo = useMemo(() => getSemifinalLosers(matches), [matches]);
+
+  async function handleToggleThirdPlaceMatch() {
+    setBusy(true);
+    try {
+      const supabase = getSupabase();
+      if (thirdPlaceMatch) {
+        if (thirdPlaceMatch.status === "finished") {
+          setWarningMessage(
+            "Match Perebutan Juara 3 sudah selesai. Undo Finish terlebih dahulu jika ingin menghapusnya."
+          );
+          return;
+        }
+        if (overlayState?.active_match_id === thirdPlaceMatch.id && semifinalInfo.finalMatch) {
+          await supabase
+            .from("live_overlay_state")
+            .update({ active_match_id: semifinalInfo.finalMatch.id })
+            .eq("id", 1);
+        }
+        const { error: delErr } = await supabase
+          .from("matches")
+          .delete()
+          .eq("id", thirdPlaceMatch.id);
+        if (delErr) throw delErr;
+      } else {
+        if (!semifinalInfo.finalMatch || !semifinalInfo.hasSemifinals) {
+          setWarningMessage(
+            "Bagan belum memiliki Semifinal & Final untuk membuat Perebutan Juara 3."
+          );
+          return;
+        }
+        const maxNum = matches.reduce((mx, m) => Math.max(mx, m.match_number), 0);
+        const { error: insErr } = await supabase.from("matches").insert({
+          round: semifinalInfo.finalMatch.round,
+          match_number: maxNum + 1,
+          label: "Perebutan Juara 3",
+          team_a_id: semifinalInfo.loserA,
+          team_b_id: semifinalInfo.loserB,
+          status: "pending",
+          timer_seconds: 0,
+          timer_running: false,
+          next_match_id: null,
+          next_match_slot: null,
+        });
+        if (insErr) throw insErr;
+      }
+      await refresh();
+    } catch (err) {
+      setWarningMessage(
+        err instanceof Error ? err.message : "Gagal mengatur Perebutan Juara 3."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleUndoFinishMatch() {
     if (!activeMatch) return;
     setBusy(true);
     try {
-      const { clearNextSlot } = computeMatchUndo(matches, activeMatch.id);
+      const { clearNextSlot, clearThirdPlaceSlot } = computeMatchUndo(
+        matches,
+        activeMatch.id
+      );
       const supabase = getSupabase();
 
       if (clearNextSlot) {
@@ -921,6 +987,16 @@ export default function AdminControllerPage() {
           .update({ [slotCol]: null })
           .eq("id", clearNextSlot.nextMatchId);
         if (clearErr) throw clearErr;
+      }
+
+      if (clearThirdPlaceSlot) {
+        const slotCol =
+          clearThirdPlaceSlot.slot === "A" ? "team_a_id" : "team_b_id";
+        const { error: clearThirdErr } = await supabase
+          .from("matches")
+          .update({ [slotCol]: null })
+          .eq("id", clearThirdPlaceSlot.matchId);
+        if (clearThirdErr) throw clearThirdErr;
       }
 
       const { error: reopenErr } = await supabase
@@ -999,7 +1075,11 @@ export default function AdminControllerPage() {
         ...(usedPenalty ? { penScoreA, penScoreB } : {}),
       };
 
-      computeMatchFinish(matches, activeMatch.id, winnerId);
+      const { thirdPlacePlacement } = computeMatchFinish(
+        matches,
+        activeMatch.id,
+        winnerId
+      );
 
       const { error: finErr } = await supabase
         .from("matches")
@@ -1020,6 +1100,17 @@ export default function AdminControllerPage() {
           .update({ [slotCol]: winnerId })
           .eq("id", activeMatch.next_match_id);
         if (advErr) throw advErr;
+      }
+
+      // Automatically route Semifinal loser into Perebutan Juara 3 if active
+      if (thirdPlacePlacement) {
+        const thirdSlotCol =
+          thirdPlacePlacement.slot === "A" ? "team_a_id" : "team_b_id";
+        const { error: thirdErr } = await supabase
+          .from("matches")
+          .update({ [thirdSlotCol]: thirdPlacePlacement.loserId })
+          .eq("id", thirdPlacePlacement.matchId);
+        if (thirdErr) throw thirdErr;
       }
 
       await emitOverlayEvent(
@@ -1164,6 +1255,32 @@ export default function AdminControllerPage() {
                   );
                 })}
               </select>
+
+              {semifinalInfo.hasSemifinals && (
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#F6C188]">
+                    {thirdPlaceMatch
+                      ? "Mode Juara 3 Aktif (kalah SF otomatis masuk)"
+                      : "Perebutan Juara 3 (dari kalah Semifinal)"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy || thirdPlaceMatch?.status === "finished"}
+                    onClick={handleToggleThirdPlaceMatch}
+                    className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-extrabold uppercase tracking-wide border cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed transition ${FOCUS_RING} ${
+                      thirdPlaceMatch
+                        ? "bg-[#2E0D06] border-[#EF4444]/60 text-[#FCA5A5] hover:bg-[#4A1406]"
+                        : "bg-[#2E130A] border-[#FCDA62]/60 text-[#FCDA62] hover:bg-[#3B190E]"
+                    }`}
+                  >
+                    {thirdPlaceMatch
+                      ? thirdPlaceMatch.status === "finished"
+                        ? "Juara 3 Selesai"
+                        : "Hapus Juara 3"
+                      : "+ Aktifkan Juara 3"}
+                  </button>
+                </div>
+              )}
             </section>
 
             {/* 2. FOCAL POINT: Score & Cards Control Deck (Matches Overlay Left Gold / Right Burnt-Orange) */}

@@ -967,6 +967,63 @@ function ArenaClassLiveBracket({
                           : "JUARA"}
                       </text>
 
+                      {/* Optional Perebutan Juara 3 Card centered below the Final bridge */}
+                      {layout.thirdPlaceMatch && (() => {
+                        const tp = layout.thirdPlaceMatch;
+                        const tpA = tp.team_a_id ? teamMap.get(tp.team_a_id) ?? null : null;
+                        const tpB = tp.team_b_id ? teamMap.get(tp.team_b_id) ?? null : null;
+                        const tpWinner = tp.winner_id ? teamMap.get(tp.winner_id) ?? null : null;
+                        const isTpLive = tp.id === activeMatchId;
+                        const lbl = (t: Team | null) =>
+                          ((t?.name && t.name.length <= 7
+                            ? t.name
+                            : t?.short_name || t?.name) || "TBD").slice(0, 7);
+                        const boxY = Math.min(svgH - 76, yFinal + 28);
+                        return (
+                          <g>
+                            <rect
+                              x={centerX - 66}
+                              y={boxY}
+                              width={132}
+                              height={42}
+                              rx={7}
+                              fill={isTpLive ? "#451607" : "#3B1204"}
+                              stroke={isTpLive || tpWinner ? "#FCDA62" : "#EF7D4A"}
+                              strokeWidth={isTpLive || tpWinner ? 2.2 : 1.5}
+                            />
+                            <text
+                              x={centerX}
+                              y={boxY + 14}
+                              textAnchor="middle"
+                              fill="#FCDA62"
+                              fontSize={11}
+                              fontWeight="800"
+                              letterSpacing="1"
+                              style={{
+                                fontFamily: "var(--font-display-condensed), sans-serif",
+                              }}
+                            >
+                              {tpWinner ? "JUARA 3" : "PEREBUTAN JUARA 3"}
+                            </text>
+                            <text
+                              x={centerX}
+                              y={boxY + 32}
+                              textAnchor="middle"
+                              fill={tpWinner ? "#FCDA62" : "#FFFFFF"}
+                              fontSize={15}
+                              fontWeight="800"
+                              style={{
+                                fontFamily: "var(--font-display-condensed), sans-serif",
+                              }}
+                            >
+                              {tpWinner
+                                ? lbl(tpWinner).toUpperCase()
+                                : `${lbl(tpA).toUpperCase()} vs ${lbl(tpB).toUpperCase()}`}
+                            </text>
+                          </g>
+                        );
+                      })()}
+
                       {/* Bottom Footer Title (matching "BAGAN FUTSAL..." in reference) */}
                       <text
                         x={centerX}

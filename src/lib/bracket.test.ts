@@ -6,6 +6,7 @@ import {
   createSampleBracket,
   formatClock,
   getDisplaySeconds,
+  getSemifinalLosers,
   normalizeScannedBracket,
   parseCustomClockInput,
 } from "./bracket.ts";
@@ -138,14 +139,47 @@ assert.equal(parseCustomClockInput("10:75"), null);
 assert.equal(parseCustomClockInput("abc"), null);
 assert.equal(createSampleBracket().matches.length, 3);
 
-// 4. Split-tree layout (left half -> center final <- right half, including BYE)
-const split = buildSplitBracketLayout(matches);
+// 4. Split-tree layout (left half -> center final <- right half, including BYE & 3rd place)
+const thirdPlace: Match = {
+  ...baseMatch,
+  id: "m3rd",
+  round: 2,
+  match_number: 4,
+  label: "Perebutan Juara 3",
+  team_a_id: null,
+  team_b_id: null,
+  status: "pending",
+  next_match_id: null,
+  next_match_slot: null,
+};
+
+const withThird = [...matches, thirdPlace];
+const split = buildSplitBracketLayout(withThird);
 assert.equal(split.finalMatch?.id, "m3");
+assert.equal(split.thirdPlaceMatch?.id, "m3rd");
 assert.equal(split.nodes.find((n) => n.match.id === "m1")?.side, "L");
 assert.equal(split.nodes.find((n) => n.match.id === "m2")?.side, "R");
 assert.equal(split.nodes.find((n) => n.match.id === "m3")?.side, "C");
 assert.equal(split.leafCountL, 2);
 assert.equal(split.leafCountR, 2);
+
+// 5. Semifinal losers automatically route into Perebutan Juara 3 and rollback on Undo
+const finSf1 = computeMatchFinish(withThird, "m1", "t1");
+assert.equal(finSf1.updatedMatches.find((m) => m.id === "m3rd")?.team_a_id, "t2");
+const finSf2 = computeMatchFinish(finSf1.updatedMatches, "m2", "t4");
+assert.equal(finSf2.updatedMatches.find((m) => m.id === "m3rd")?.team_b_id, "t3");
+
+const losers = getSemifinalLosers(finSf2.updatedMatches);
+assert.equal(losers.loserA, "t2");
+assert.equal(losers.loserB, "t3");
+
+const undoSf1 = computeMatchUndo(finSf2.updatedMatches, "m1");
+assert.equal(undoSf1.updatedMatches.find((m) => m.id === "m3rd")?.team_a_id, null);
+assert.deepEqual(undoSf1.clearThirdPlaceSlot, { matchId: "m3rd", slot: "A" });
+
+// Reject SF undo if Perebutan Juara 3 is already finished
+const fin3rd = computeMatchFinish(finSf2.updatedMatches, "m3rd", "t2");
+assert.throws(() => computeMatchUndo(fin3rd.updatedMatches, "m1"));
 
 console.log("All bracket progression & clock self-checks passed.");
 
